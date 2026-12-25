@@ -93,7 +93,8 @@ Check the API with `curl http://localhost:5000/api/health`.
 
 ### 4. Create the first admin
 
-The first admin can register without a setup key:
+In local development, the first admin can register without a setup key
+when `ADMIN_SETUP_KEY` is unset:
 
 ```bash
 curl -X POST http://localhost:5000/api/admin-auth/register \
@@ -104,6 +105,11 @@ curl -X POST http://localhost:5000/api/admin-auth/register \
 After the first admin exists, set `ADMIN_SETUP_KEY` in `server/.env` and pass
 it in the `x-admin-setup-key` header (or `setupKey` body field) to register
 additional admins.
+
+## Deploy
+
+See [Deployment](DEPLOYMENT.md) for the Render Blueprint, hosted MongoDB,
+and the npm release.
 
 ## CLI
 

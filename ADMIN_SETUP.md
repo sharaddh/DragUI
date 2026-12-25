@@ -34,8 +34,9 @@ curl http://localhost:5000/api/health
 
 ## 2. Create the First Admin
 
-When no admin exists, `POST /api/admin-auth/register` is open so you can create
-the first account (assigned `super_admin`):
+With no admins and no setup key configured, local development allows the
+first registration (assigned `super_admin`). Production requires
+`ADMIN_SETUP_KEY` even for the first admin; see [Deployment](DEPLOYMENT.md).
 
 ```bash
 curl -X POST http://localhost:5000/api/admin-auth/register \
@@ -96,7 +97,7 @@ noted otherwise.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /api/admin-auth/register` | Register (open for first admin, setup-key gated afterwards) |
+| `POST /api/admin-auth/register` | Register with the setup key (optional for the first admin in local development if unset) |
 | `POST /api/admin-auth/login` | Login with `adminId` + `password` |
 | `GET /api/admin-auth/profile` | Current admin profile |
 | `GET /api/admin/dashboard` | Dashboard stats + recent components |

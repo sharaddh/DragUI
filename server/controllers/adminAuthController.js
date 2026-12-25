@@ -22,16 +22,14 @@ export const registerAdmin = async (req, res) => {
     const { adminId, password, email } = req.body || {};
     const setupKey = req.headers["x-admin-setup-key"] || req.body?.setupKey;
 
-    const adminCount = await Admin.countDocuments();
+    const configuredKey = process.env.ADMIN_SETUP_KEY;
+    const count = process.env.NODE_ENV === "production" ? null : await Admin.countDocuments();
 
-    if (adminCount > 0) {
-      const configuredKey = process.env.ADMIN_SETUP_KEY;
-      if (!configuredKey || setupKey !== configuredKey) {
-        return res.status(403).json({
-          success: false,
-          message: "Admin registration is disabled. Ask an existing admin to create your account.",
-        });
-      }
+    if ((count === null || count > 0 || configuredKey) && (!configuredKey || setupKey !== configuredKey)) {
+      return res.status(403).json({
+        success: false,
+        message: "Admin registration requires a valid setup key.",
+      });
     }
 
     if (!adminId || !password || !email) {
@@ -57,6 +55,7 @@ export const registerAdmin = async (req, res) => {
       });
     }
 
+    const adminCount = count ?? await Admin.countDocuments();
     const created = await Admin.create({
       adminId,
       password,

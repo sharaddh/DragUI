@@ -40,6 +40,7 @@ import registryRoutes from "./routes/registryRoutes.js";
 import activityRoutes from "./routes/activityRoutes.js";
 
 const app = express();
+const production = process.env.NODE_ENV === "production";
 
 const configuredOrigins = () =>
   [
@@ -70,14 +71,16 @@ const allowedOrigins = () => {
 
   for (const value of configuredOrigins()) addOrigin(value);
 
-  // Vite dev servers can pick a different port if the default is busy.
-  for (const value of [
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://localhost:3000",
-    "http://localhost:3001",
-  ]) {
-    addOrigin(value);
+  if (!production) {
+    // Vite dev servers can pick a different port if the default is busy.
+    for (const value of [
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "http://localhost:3000",
+      "http://localhost:3001",
+    ]) {
+      addOrigin(value);
+    }
   }
   return origins;
 };
@@ -132,10 +135,12 @@ app.get("/", (req, res) => {
 });
 
 app.get("/api/health", (req, res) => {
-  res.json({
-    success: true,
-    status: mongoose.connection.readyState === 1 ? "ok" : "degraded",
-    db: mongoose.connection.readyState === 1,
+  const db = mongoose.connection.readyState === 1;
+  const ready = db || !production;
+  res.status(ready ? 200 : 503).json({
+    success: ready,
+    status: db ? "ok" : "degraded",
+    db,
   });
 });
 
@@ -177,7 +182,20 @@ const server = http.createServer(app);
 initializeSocket(server);
 
 const start = async () => {
-  await connectDB();
+  if (production) {
+    const missing = ["MONGO_URI", "JWT_SECRET", "SESSION_SECRET", "CLIENT_URL", "ADMIN_URL"]
+      .filter(key => !process.env[key]?.trim());
+    if (missing.length) {
+      console.error(`Missing production settings: ${missing.join(", ")}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+  const connected = await connectDB();
+  if (production && !connected) {
+    process.exitCode = 1;
+    return;
+  }
   server.listen(PORT, () => {
     console.log(`🚀 DropUI Server running on http://localhost:${PORT}`);
   });
