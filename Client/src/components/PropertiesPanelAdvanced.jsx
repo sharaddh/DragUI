@@ -512,6 +512,33 @@
 // }
 import React, { useState } from "react";
 import { useBuilderStore } from "../store/useBuilderStore";
+import { registry } from "../utils/registry";
+import { loadPersistedTheme } from "../utils/theme";
+import { uploadFile } from "../api/uploadApi";
+
+function ImageUpload({ id }) {
+  const [status, setStatus] = useState("");
+  async function change(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) return setStatus("Choose an image smaller than 8 MB.");
+    const project = useBuilderStore.getState().currentProjectId;
+    setStatus("Uploading…");
+    try {
+      const { url } = await uploadFile(file);
+      const current = useBuilderStore.getState();
+      if (current.currentProjectId === project) current.updateComponentProp(id, "src", url);
+      setStatus("Uploaded");
+    } catch (error) {
+      setStatus(error.response?.data?.message || "Upload failed. Try an image URL.");
+    }
+  }
+  return <label className="block text-xs text-slate-600">Upload image
+    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={change}
+      disabled={status === "Uploading…"} className="my-2 block w-full file:mr-2 file:rounded-lg file:bg-slate-100 file:p-2"/>
+    <span role="status">{status}</span>
+  </label>;
+}
 
 // Lists of text-supporting component types to conditionally render properties
 const TEXT_COMPONENTS = ["text", "heading", "button", "link", "paragraph", "label"];
@@ -527,16 +554,6 @@ export default function PropertiesPanelAdvanced() {
     borders: false,
   });
 
-  if (!selectedId || selectedId === "root") {
-    return (
-      <aside className="rounded-4xl border border-slate-200 bg-white p-5 shadow-sm h-fit">
-        <div className="text-center py-8 text-slate-500">
-          <p className="text-sm font-medium">Select a canvas element to tune properties</p>
-        </div>
-      </aside>
-    );
-  }
-
   // Recursive finder with defensive safety checks
   const findNode = (node, id) => {
     if (!node || typeof node !== "object") return null;
@@ -548,7 +565,7 @@ export default function PropertiesPanelAdvanced() {
     return null;
   };
 
-  const selected = findNode(tree, selectedId);
+  const selected = findNode(tree, selectedId || "root");
   if (!selected) return null;
 
   const toggleSection = (section) => {
@@ -559,27 +576,52 @@ export default function PropertiesPanelAdvanced() {
   };
 
   const updateProp = (key, value) => {
-    updateComponentProp(selectedId, key, value);
+    updateComponentProp(selected.id, key, value);
   };
 
   const isTextComponent = TEXT_COMPONENTS.includes(selected.type?.toLowerCase());
   const currentProps = selected.props || {};
+  const schema = selected.propsSchema || registry.find(c => c.type === selected.type)?.propsSchema || {};
+  const options = { level: ["h1","h2","h3","h4","h5","h6"], type: ["text","email","number","tel","url","date"] };
+  const theme = loadPersistedTheme();
 
   return (
     <aside className="rounded-4xl border border-slate-200 bg-white shadow-sm overflow-y-auto max-h-[calc(100vh-120px)] w-full custom-scrollbar">
       <div className="sticky top-0 bg-slate-50/90 backdrop-blur-md p-5 border-b border-slate-200 z-10">
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">Inspect Design</h2>
+            <h2 className="text-base font-bold text-slate-900">Design</h2>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono tracking-wide bg-cyan-50 border border-cyan-200 text-cyan-600 uppercase">
-              {selected.type}
+              {selected.id === "root" ? "Page" : selected.label || selected.type}
             </span>
           </div>
-          <p className="text-xs text-slate-400 font-mono truncate">ID: {selected.id}</p>
+          {selected.id === "root" && <p className="hint">Select an element to edit it.</p>}
         </div>
       </div>
 
       <div className="p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="hint mr-auto">Theme colors</span>
+          {["primary","secondary","accent","background","text"].map(key =>
+            <button key={key} title={`Apply ${key} to ${isTextComponent ? "text" : "background"}`}
+              className="h-5 w-5 rounded-full border border-slate-200"
+              style={{ backgroundColor: theme[key] }}
+              onClick={() => updateProp(isTextComponent ? "color" : "backgroundColor", theme[key])}/>)}
+        </div>
+        {selected.type === "Image" && <ImageUpload key={selected.id} id={selected.id}/>}
+        {Object.entries(schema).map(([key, field]) => {
+          if (key === "className" || (isTextComponent && ["text","fontSize","color"].includes(key))) return null;
+          const value = currentProps[key] ?? "";
+          const classes = "mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm text-slate-900";
+          return <label key={key} className="block text-xs font-medium text-slate-600">{field.label || key}
+            {field.type === "boolean" ? <input className="ml-2" type="checkbox" checked={Boolean(value)} onChange={e => updateProp(key,e.target.checked)}/>
+              : field.type === "select" ? <select className={classes} value={value} onChange={e => updateProp(key,e.target.value)}>
+                {(field.options?.length ? field.options : options[key] || []).map(o => <option key={o}>{o}</option>)}
+              </select>
+              : field.type === "list" ? <textarea className={classes} rows={4} value={Array.isArray(value) ? value.join("\n") : value} onChange={e => updateProp(key,e.target.value.split("\n"))}/>
+              : <input className={classes} value={value} type={field.type === "number" ? "number" : "text"} onChange={e => updateProp(key,field.type === "number" && e.target.value ? Number(e.target.value) : e.target.value)}/>}
+          </label>;
+        })}
         {/* TEXT CONTENT (Conditional Rendering) */}
         {isTextComponent && (
           <PropertySection
@@ -603,7 +645,7 @@ export default function PropertiesPanelAdvanced() {
 
         {/* LAYOUT CONTROLS (Flexbox & CSS Grid Ready) */}
         <PropertySection
-          title="Layout Engine"
+          title="Layout"
           section="layout"
           expanded={expandedSections.layout}
           onToggle={toggleSection}
@@ -753,7 +795,7 @@ export default function PropertiesPanelAdvanced() {
 
         {/* BOX MODEL SPACING ENGINE */}
         <PropertySection
-          title="Box Spacing Matrix"
+          title="Spacing"
           section="spacing"
           expanded={expandedSections.spacing}
           onToggle={toggleSection}
@@ -949,6 +991,7 @@ export default function PropertiesPanelAdvanced() {
 
 // Reusable Multi-Unit Numeric Combo Field
 function UnitInput({ label, value = "", onChange, placeholder = "" }) {
+  value = String(value ?? "");
   const numericPart = value.match(/^[\d.-]+/)?.[0] || "";
   const unitPart = value.replace(numericPart, "") || "px";
 
@@ -958,9 +1001,8 @@ function UnitInput({ label, value = "", onChange, placeholder = "" }) {
   };
 
   const handleUnitChange = (unit) => {
-    if (numericPart === "") return;
     if (unit === "auto") return onChange("auto");
-    onChange(`${numericPart}${unit}`);
+    onChange(`${numericPart || "0"}${unit}`);
   };
 
   return (
