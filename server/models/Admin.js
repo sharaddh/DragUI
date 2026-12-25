@@ -19,6 +19,7 @@ const adminSchema = new mongoose.Schema(
 
   password: {
     type: String,
+    select: false,
   },
 
   provider: {
@@ -56,6 +57,13 @@ const adminSchema = new mongoose.Schema(
 },
 {
   timestamps: true,
+  toJSON: {
+    transform: (_doc, ret) => {
+      delete ret.password;
+      delete ret.__v;
+      return ret;
+    },
+  },
 }
 );
 

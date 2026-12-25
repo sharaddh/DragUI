@@ -4,7 +4,6 @@ import {
 } from "react-router-dom";
 
 import Login from "../pages/Login";
-import GiveMe from "../pages/GiveMe";
 
 import Dashboard from "../pages/Dashboard";
 import Collaboration
@@ -50,18 +49,6 @@ export default function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/1"
-        element={
-          <ProtectedRoute>
-
-
-              <GiveMe/>
-
-
-          </ProtectedRoute>
-        }
-      />
 
       <Route
         path="/components"
@@ -98,25 +85,6 @@ export default function AppRoutes() {
             <AdminLayout>
 
               <Marketplace />
-
-            </AdminLayout>
-
-          </ProtectedRoute>
-
-        }
-
-      />
-      <Route
-
-        path="/ai-studio"
-
-        element={
-
-          <ProtectedRoute>
-
-            <AdminLayout>
-
-              <AIStudio />
 
             </AdminLayout>
 

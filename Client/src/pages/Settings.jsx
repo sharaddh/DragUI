@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Bell, Globe, Shield, Palette, ChevronRight, Moon, Sun } from "lucide-react";
-import { loadPersistedTheme, applyDuTheme } from "../utils/theme";
+import { useAppearance } from "../hooks/useAppearance";
 
 const SETTINGS_SECTIONS = [
   { id: "notifications", label: "Notifications", icon: Bell, desc: "Manage email and in-app notifications" },
@@ -9,17 +9,9 @@ const SETTINGS_SECTIONS = [
   { id: "language", label: "Language & Region", icon: Globe, desc: "Set your preferred language and timezone" },
 ];
 
-const DARK_SURFACE = {
-  background: "#0f172a",
-  surface: "#1e293b",
-  text: "#e2e8f0",
-  textMuted: "#94a3b8",
-  border: "#334155",
-};
-
 export default function Settings() {
-  const [activeSection, setActiveSection] = useState("notifications");
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem("dropui-dark") === "true");
+  const [activeSection, setActiveSection] = useState("appearance");
+  const [darkMode, toggleDarkMode] = useAppearance();
   const [emailNotifications, setEmailNotifications] = useState(
     () => localStorage.getItem("dropui-email-notifications") !== "false"
   );
@@ -29,22 +21,6 @@ export default function Settings() {
   const [projectUpdates, setProjectUpdates] = useState(
     () => localStorage.getItem("dropui-project-updates") !== "false"
   );
-
-  useEffect(() => {
-    if (darkMode) applyDuTheme({ ...loadPersistedTheme(), ...DARK_SURFACE });
-  }, [darkMode]);
-
-  const applyDarkMode = (next) => {
-    setDarkMode(next);
-    localStorage.setItem("dropui-dark", String(next));
-    if (next) {
-      applyDuTheme({ ...loadPersistedTheme(), ...DARK_SURFACE });
-    } else {
-      applyDuTheme(loadPersistedTheme());
-    }
-  };
-
-  const toggleDarkMode = () => applyDarkMode(!darkMode);
 
   const saveSetting = () => {
     localStorage.setItem("dropui-email-notifications", String(emailNotifications));
@@ -56,7 +32,7 @@ export default function Settings() {
   };
 
   return (
-    <div className="max-w-4xl space-y-8 animate-fadeIn">
+    <div className="mx-auto max-w-4xl space-y-7 animate-fadeIn">
       <div>
         <h1 className="text-3xl font-bold text-slate-900">Settings</h1>
         <p className="mt-1 text-slate-500">Customize your DropUI experience</p>
@@ -64,12 +40,13 @@ export default function Settings() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">
         {/* Settings Navigation */}
-        <div className="space-y-1">
+        <div className="grid grid-cols-2 gap-1 self-start lg:grid-cols-1">
           {SETTINGS_SECTIONS.map((section) => (
             <button
               key={section.id}
+              aria-pressed={activeSection === section.id}
               onClick={() => setActiveSection(section.id)}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
+              className={`flex w-full items-center gap-2 rounded-xl px-2 py-2.5 text-left text-[13px] font-medium transition sm:px-4 ${
                 activeSection === section.id
                   ? "bg-cyan-50 text-cyan-700 shadow-sm"
                   : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -77,13 +54,13 @@ export default function Settings() {
             >
               <section.icon className="h-4 w-4" />
               {section.label}
-              <ChevronRight className="ml-auto h-4 w-4 text-slate-300" />
+              <ChevronRight className="ml-auto hidden h-4 w-4 text-slate-400 lg:block" />
             </button>
           ))}
         </div>
 
         {/* Settings Content */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm min-h-[300px]">
+        <div key={activeSection} className="ui-card min-w-0 p-5 animate-fadeIn sm:p-6">
           {activeSection === "notifications" && (
             <div className="space-y-5">
               <div>
@@ -121,7 +98,22 @@ export default function Settings() {
             <div className="space-y-5">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">Appearance</h2>
-                <p className="text-sm text-slate-500">Customize how DropUI looks for you</p>
+                <p className="text-sm text-slate-500">Choose how your workspace and editor look on this device.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {["Light", "Dark"].map((label,i) => <button key={label} aria-pressed={darkMode === Boolean(i)}
+                  onClick={() => { if (darkMode !== Boolean(i)) toggleDarkMode(); }}
+                  className="rounded-xl border border-slate-200 p-1.5 text-left text-xs font-medium transition aria-pressed:border-[var(--ui-accent)]">
+                  <span className="flex h-24 gap-2 rounded-lg p-2" style={{ background:i ? "#17171b" : "#e6e6ee" }} aria-hidden="true">
+                    <span className="w-1/4 rounded-md" style={{ background:i ? "#28282e" : "#fff" }}/>
+                    <span className="flex-1 rounded-md p-2" style={{ background:i ? "#222229" : "#fff" }}>
+                      <span className="block h-2 w-2/3 rounded bg-[#8969ec]"/>
+                      <span className="mt-2 block h-1 w-full rounded bg-[#88889955]"/>
+                      <span className="mt-1 block h-1 w-2/3 rounded bg-[#88889955]"/>
+                    </span>
+                  </span>
+                  <span className="block px-1 py-2">{label}</span>
+                </button>)}
               </div>
               <div className="space-y-4">
                 <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-4">
@@ -138,7 +130,7 @@ export default function Settings() {
                     aria-pressed={darkMode}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${darkMode ? "bg-cyan-600" : "bg-slate-300"}`}
                   >
-                    <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition ${darkMode ? "translate-x-6" : "translate-x-0.5"}`} />
+                    <span className={`inline-block h-5 w-5 transform rounded-full bg-[#fff] shadow-sm transition ${darkMode ? "translate-x-[22px]" : "translate-x-0.5"}`} />
                   </button>
                 </div>
               </div>
@@ -174,7 +166,7 @@ export default function Settings() {
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-slate-700">Timezone</label>
-                  <select value={timezone} onChange={(e) => setTimezone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200">
+                  <select aria-label="Timezone" value={timezone} onChange={(e) => setTimezone(e.target.value)} className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200">
                     <option value="UTC">UTC (Coordinated Universal Time)</option>
                     <option value="America/New_York">Eastern Time (US & Canada)</option>
                     <option value="America/Chicago">Central Time (US & Canada)</option>
@@ -184,8 +176,10 @@ export default function Settings() {
                     <option value="Europe/Paris">Paris (CET)</option>
                     <option value="Asia/Tokyo">Tokyo (JST)</option>
                     <option value="Asia/Shanghai">Shanghai (CST)</option>
+                    <option value="Asia/Kolkata">India (IST)</option>
                   </select>
                 </div>
+                <button className="ui-btn ui-btn-primary" onClick={saveSetting}>{saved ? "Saved!" : "Save preferences"}</button>
               </div>
             </div>
           )}

@@ -1,323 +1,143 @@
-# Admin System Setup & Usage Guide
+# Admin Setup & Usage Guide
 
-## Overview
+DropUI's admin app manages the component registry, marketplace metadata, AI
+helpers, and platform activity. Admin accounts are separate from normal user
+accounts and use their own JWT flow.
 
-I've created a complete admin authentication system with component management for your DragUI project. Here's what has been built:
+## 1. Server Setup
 
-### What's Included
+1. Copy `server/.env.example` to `server/.env` and set at least:
 
-1. **Backend (Node/Express)**
-   - Admin model with password hashing using bcryptjs
-   - JWT-based authentication
-   - Protected API routes
-   - Component creation, retrieval, and deletion endpoints
+```env
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/DragUI
+JWT_SECRET=replace-with-a-long-random-secret
+SESSION_SECRET=replace-with-another-long-random-secret
+CLIENT_URL=http://localhost:5173
+ADMIN_URL=http://localhost:3001
+ADMIN_SETUP_KEY=
+```
 
-2. **Frontend (React)**
-   - Admin login/registration interface
-   - Admin dashboard with component management
-   - Form for creating new components
-   - Component listing and deletion
-   - Token-based authentication
-
----
-
-## Quick Start
-
-### Step 1: Backend Setup
+2. Install and start the server:
 
 ```bash
 cd server
 npm install
-# bcryptjs is already in package.json
-```
-
-Make sure your `.env` file has:
-```
-MONGO_URI=mongodb://localhost:27017/dragui
-JWT_SECRET=your_secret_key_here
-PORT=5000
-```
-
-Start the server:
-```bash
-node server.js
-```
-
-### Step 2: Admin Frontend Setup
-
-```bash
-cd admin
-npm install
 npm run dev
 ```
 
-The admin dashboard will open at `http://localhost:3001`
+3. Confirm the API is up:
 
----
-
-## Usage Flow
-
-### 1. Register Admin Account
-
-- Go to `http://localhost:3001`
-- Click "Register" (or toggle from login)
-- Enter:
-  - **Admin ID**: Your unique admin identifier (e.g., "admin1")
-  - **Email**: Admin email (optional)
-  - **Password**: Strong password
-- Click "Register"
-
-### 2. Login
-
-- Use your Admin ID and Password
-- Token is stored in localStorage
-- You're now on the Admin Dashboard
-
-### 3. Create Components
-
-On the dashboard left side:
-1. Fill in component details:
-   - **Component Name**: e.g., "CustomButton"
-   - **Type**: e.g., "button", "card", "form"
-   - **Category**: e.g., "UI", "Layout", "Input"
-   - **Props** (optional): Comma-separated, e.g., "color,size,disabled"
-   - **Files**: Upload component files (optional)
-
-2. Click "Create Component"
-
-### 4. Manage Components
-
-- View all created components on the right side
-- See component details (name, type, category, props, file count)
-- Delete components with the "Delete" button
-
----
-
-## API Endpoints
-
-### Authentication Endpoints
-
-**Register Admin**
-```
-POST /api/admin-auth/register
-Content-Type: application/json
-
-{
-  "adminId": "admin1",
-  "password": "password123",
-  "email": "admin@example.com"
-}
-
-Response:
-{
-  "message": "Admin registered successfully",
-  "token": "jwt_token_here",
-  "admin": {
-    "adminId": "admin1",
-    "email": "admin@example.com"
-  }
-}
+```bash
+curl http://localhost:5000/api/health
 ```
 
-**Login**
-```
-POST /api/admin-auth/login
-Content-Type: application/json
+## 2. Create the First Admin
 
-{
-  "adminId": "admin1",
-  "password": "password123"
-}
+When no admin exists, `POST /api/admin-auth/register` is open so you can create
+the first account (assigned `super_admin`):
 
-Response:
-{
-  "message": "Login successful",
-  "token": "jwt_token_here",
-  "admin": {
-    "adminId": "admin1",
-    "email": "admin@example.com"
-  }
-}
+```bash
+curl -X POST http://localhost:5000/api/admin-auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "adminId": "admin",
+    "email": "admin@example.com",
+    "password": "use-a-strong-password"
+  }'
 ```
 
-**Get Profile** (Protected)
-```
-GET /api/admin-auth/profile
-Authorization: Bearer jwt_token_here
+The response includes a JWT and the admin profile (without the password).
 
-Response: Admin object (without password)
-```
+### Additional Admins
 
-### Component Management Endpoints
+After the first admin exists, registration is locked. Set `ADMIN_SETUP_KEY` in
+`server/.env` and send it with each registration request via the
+`x-admin-setup-key` header (or a `setupKey` JSON field):
 
-**Create Component** (Protected)
-```
-POST /api/admin/component
-Authorization: Bearer jwt_token_here
-Content-Type: multipart/form-data
-
-Form fields:
-- name: string (required)
-- type: string (required)
-- category: string (required)
-- props: string (optional, comma-separated)
-- files: file[] (optional)
-
-Response:
-{
-  "message": "Component created successfully",
-  "component": {
-    "_id": "...",
-    "name": "CustomButton",
-    "type": "button",
-    "category": "UI",
-    "props": ["color", "size"],
-    "files": ["file1.jsx"],
-    "path": "button/CustomButton",
-    "createdAt": "2024-..."
-  }
-}
+```bash
+curl -X POST http://localhost:5000/api/admin-auth/register \
+  -H "Content-Type: application/json" \
+  -H "x-admin-setup-key: $ADMIN_SETUP_KEY" \
+  -d '{
+    "adminId": "editor",
+    "email": "editor@example.com",
+    "password": "another-strong-password"
+  }'
 ```
 
-**Get All Components** (Protected)
-```
-GET /api/admin/components
-Authorization: Bearer jwt_token_here
+## 3. Admin App Setup
 
-Response: Array of component objects
-```
-
-**Delete Component** (Protected)
-```
-DELETE /api/admin/component/:id
-Authorization: Bearer jwt_token_here
-
-Response:
-{
-  "message": "Component deleted",
-  "component": { ... }
-}
+```bash
+cd admin
+cp .env.example .env     # VITE_API_URL=http://localhost:5000/api
+npm install
+npm run dev              # http://localhost:3001
 ```
 
----
+Sign in with your `adminId` and password. The JWT is stored in
+`localStorage.adminToken` and sent as `Authorization: Bearer <token>`.
 
-## File Structure
+## 4. Admin Features
 
-```
-DragUI/
-├── admin/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── AdminLogin.jsx          # Login/Register form
-│   │   │   ├── AdminLogin.css
-│   │   │   ├── AdminDashboard.jsx      # Main dashboard
-│   │   │   └── AdminDashboard.css
-│   │   ├── App.jsx                     # Main app component
-│   │   ├── App.css
-│   │   ├── main.jsx                    # React entry point
-│   │   └── index.css
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── eslint.config.js
-│   ├── .env
-│   ├── .gitignore
-│   └── README.md
-│
-├── server/
-│   ├── models/
-│   │   ├── Admin.js                    # New admin model
-│   │   ├── user.js                     # Existing user model
-│   │   ├── Project.js
-│   │   └── components.js
-│   ├── middleware/
-│   │   ├── adminAuth.js                # New admin auth middleware
-│   │   ├── auth.middleware.js          # Existing auth
-│   │   └── upload.js
-│   ├── routes/
-│   │   ├── adminAuth.js                # New admin auth routes
-│   │   ├── admin.js                    # Updated with auth
-│   │   ├── authRoutes.js
-│   │   └── components.js
-│   ├── server.js                       # Updated with admin routes
-│   ├── package.json
-│   └── .env
-```
+| Page | What it does |
+| --- | --- |
+| Dashboard | User/project/component/download totals and recent components |
+| Components | Search, create, edit, publish, archive, and delete components |
+| Component editor | Fullscreen live preview, code editor, props builder, assets, versions, lock/unlock, marketplace settings |
+| Marketplace | Review published components and public marketplace projects |
+| AI Studio | Generate/fix component code when `OPENAI_API_KEY` is configured |
+| Collaboration | Activity feed and active presence (polls `/api/activity` and `/api/presence`) |
 
----
+## 5. Admin API Overview
 
-## Security Features
+All admin endpoints below require `Authorization: Bearer <adminToken>` unless
+noted otherwise.
 
-✅ **Password Hashing**: Passwords are hashed with bcryptjs before storing  
-✅ **JWT Tokens**: Secure token-based authentication  
-✅ **Protected Routes**: All admin endpoints require valid authentication  
-✅ **Token Expiration**: Tokens expire after 7 days  
-✅ **Input Validation**: Required fields are validated  
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/admin-auth/register` | Register (open for first admin, setup-key gated afterwards) |
+| `POST /api/admin-auth/login` | Login with `adminId` + `password` |
+| `GET /api/admin-auth/profile` | Current admin profile |
+| `GET /api/admin/dashboard` | Dashboard stats + recent components |
+| `GET /api/activity` | Activity/audit feed |
+| `GET /api/presence` | Active collaboration sessions |
+| `GET/POST /api/components` | List (paginated, max 100/page) / create components |
+| `GET/PUT/PATCH/DELETE /api/components/:id` | Component CRUD |
+| `PATCH /api/components/:id/publish`, `/draft`, `/archive` | Lifecycle changes |
+| `GET /api/components/:id/versions`, `/health`, `/manifest` | Version/health/manifest data |
+| `POST /api/components/:id/lock`, `/unlock` | Lock/unlock editing |
+| `POST /api/components/:id/clone` | Duplicate component |
+| `POST /api/comments` | Add an admin comment (`componentId`, `message`, optional `line`) |
+| `GET /api/comments/:componentId` | List comments for a component |
 
----
+### Uploads and AI
 
-## Customization
+- Uploads (`POST /api/upload`) accept user or admin JWTs and require
+  Cloudinary environment variables; only image files up to 8 MB are accepted.
+- AI helpers return `503` with a clear message when `OPENAI_API_KEY` is not
+  configured.
 
-### Change Port
-Edit `admin/vite.config.js`:
-```js
-server: {
-  port: 3002  // Change port here
-}
+## 6. Security Notes
+
+- Passwords are hashed with bcrypt; password fields are excluded from API
+  responses.
+- Admin middleware rejects user tokens and verifies the admin still exists.
+- Use long, unique `JWT_SECRET`/`SESSION_SECRET` values in production and
+  rotate any secrets that were ever committed to git.
+- Keep `ADMIN_SETUP_KEY` secret and unset/private once your admin team is
+  created.
+- Serve the admin app and API over HTTPS in production and restrict
+  `CLIENT_URL`/`ADMIN_URL` to your real origins.
+
+## 7. CLI Admin Commands
+
+Admins can also authenticate from the CLI:
+
+```bash
+dropui admin-login
+dropui publish ./components
+dropui workspace generate
 ```
 
-### Change JWT Secret
-In your `.env`:
-```
-JWT_SECRET=your_very_strong_secret_key
-```
-
-### Change Token Expiration
-Edit `server/routes/adminAuth.js`:
-```js
-const token = jwt.sign({ adminId: admin._id }, process.env.JWT_SECRET, {
-  expiresIn: "7d"  // Change this
-});
-```
-
----
-
-## Troubleshooting
-
-**"No token provided"**
-- Make sure you're logged in
-- Check if token is in localStorage
-
-**"Invalid admin ID or password"**
-- Check credentials are correct
-- Make sure admin was registered first
-
-**"Component not created"**
-- Fill in all required fields (name, type, category)
-- Check network connection to server
-
-**CORS errors**
-- Make sure server is running on port 5000
-- Check CORS is enabled in server.js
-
----
-
-## Next Steps
-
-You can now:
-1. ✅ Register admin accounts
-2. ✅ Login securely
-3. ✅ Create components with details
-4. ✅ Manage component library
-5. 🔄 Connect to user interface for component display
-
-To integrate these components into your UI builder, you can fetch them from `/api/admin/components` endpoint.
-
----
-
-## Support
-
-For issues or questions about the admin system, check:
-- Server logs in terminal
-- Browser console for frontend errors
-- Network tab in DevTools for API issues
+See [`cli/README.md`](./cli/README.md) for details.

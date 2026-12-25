@@ -1,9 +1,18 @@
 import { useRef, useState, useEffect } from "react";
 import { Palette, RotateCcw, Check, Copy } from "lucide-react";
 import { DEFAULT_THEME, loadPersistedTheme, applyDuTheme } from "../utils/theme";
+import { useAppearance } from "../hooks/useAppearance";
 
 export default function ThemeEditor() {
   const [theme, setTheme] = useState(loadPersistedTheme);
+  const [dark] = useAppearance();
+  const [actual, setActual] = useState(false);
+  const preview = { ...theme };
+  if (dark && !actual) {
+    for (const [key, token] of Object.entries({ background:"card", surface:"soft", border:"line", text:"ink", textMuted:"muted" })) {
+      if (theme[key] === DEFAULT_THEME[key]) preview[key] = `var(--ui-${token})`;
+    }
+  }
   const [saved, setSaved] = useState(false);
   const [activeTab, setActiveTab] = useState("colors");
   const [copied, setCopied] = useState(false);
@@ -11,6 +20,7 @@ export default function ThemeEditor() {
 
   useEffect(() => {
     applyDuTheme(theme);
+    return () => applyDuTheme(loadPersistedTheme());
   }, [theme]);
 
   const saveTheme = () => {
@@ -80,10 +90,10 @@ export default function ThemeEditor() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Theme Editor</h1>
-          <p className="mt-1 text-slate-500">Customize your global UI theme</p>
+          <p className="mt-1 text-sm text-slate-500">Set colors and typography for your designs.</p>
         </div>
         <div className="flex gap-3">
           <button
@@ -117,7 +127,7 @@ export default function ThemeEditor() {
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <div className="flex gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
             {["colors", "typography", "code"].map((tab) => (
               <button
@@ -158,12 +168,14 @@ export default function ThemeEditor() {
                         <div className="flex gap-2">
                           <input
                             type="color"
+                            aria-label={`Pick ${label}`}
                             value={safeHex(theme[key], DEFAULT_THEME[key])}
                             onChange={(e) => updateColor(key, e.target.value)}
                             className="h-10 w-12 cursor-pointer rounded-lg border border-slate-200 bg-transparent"
                           />
                           <input
                             type="text"
+                            aria-label={label}
                             value={theme[key]}
                             onChange={(e) => updateColor(key, e.target.value)}
                             className="flex-1 rounded-lg border border-slate-200 px-3 py-2 font-mono text-sm focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200"
@@ -220,7 +232,7 @@ export default function ThemeEditor() {
                 Copy these CSS variables to use in your own projects.
               </p>
               <div className="relative">
-                <pre className="overflow-x-auto rounded-xl bg-slate-900 p-4 text-sm text-slate-200">
+                <pre className="ui-code overflow-x-auto">
                   <code>{buildCss()}</code>
                 </pre>
                 <button
@@ -237,12 +249,17 @@ export default function ThemeEditor() {
 
         <div className="space-y-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="mb-4 text-sm font-semibold text-slate-900">Preview</h3>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">Preview</h3>
+              {dark && <button className="ui-btn ui-btn-sm" onClick={() => setActual(!actual)}>
+                {actual ? "Use dark preview" : "Show actual colors"}
+              </button>}
+            </div>
             <div
               className="overflow-hidden rounded-2xl border"
               style={{
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
+                backgroundColor: preview.surface,
+                borderColor: preview.border,
                 fontFamily: theme.fontFamily,
               }}
             >
@@ -262,14 +279,14 @@ export default function ThemeEditor() {
                 <div
                   className="rounded-xl px-4 py-3"
                   style={{
-                    backgroundColor: theme.background,
-                    color: theme.text,
-                    borderColor: theme.border,
+                    backgroundColor: preview.background,
+                    color: preview.text,
+                    borderColor: preview.border,
                     borderWidth: 1,
                   }}
                 >
-                  <p style={{ color: theme.text }}>Sample card content</p>
-                  <p className="mt-1 text-sm" style={{ color: theme.textMuted }}>
+                  <p style={{ color: preview.text }}>Sample card content</p>
+                  <p className="mt-1 text-sm" style={{ color: preview.textMuted }}>
                     Muted description text
                   </p>
                 </div>
@@ -286,21 +303,15 @@ export default function ThemeEditor() {
             </div>
           </div>
 
-          <div
-            className="rounded-2xl border bg-white p-6 shadow-sm"
-            style={{ borderColor: theme.border }}
-          >
-            <h3
-              className="mb-4 text-sm font-semibold"
-              style={{ color: theme.text }}
-            >
+          <div className="ui-card p-6">
+            <h3 className="mb-4 text-sm font-semibold">
               Live Preview
             </h3>
             <div
               className="rounded-xl border p-4"
               style={{
-                backgroundColor: theme.background,
-                borderColor: theme.border,
+                backgroundColor: preview.background,
+                borderColor: preview.border,
                 borderRadius: theme.borderRadius,
               }}
             >
@@ -309,8 +320,8 @@ export default function ThemeEditor() {
                 placeholder="Input field"
                 className="mb-3 w-full rounded-lg border px-3 py-2 text-sm"
                 style={{
-                  borderColor: theme.border,
-                  color: theme.text,
+                  borderColor: preview.border,
+                  color: preview.text,
                   borderRadius: theme.borderRadius,
                 }}
               />
@@ -327,9 +338,9 @@ export default function ThemeEditor() {
                 <button
                   className="rounded-lg px-4 py-2 text-sm font-semibold"
                   style={{
-                    borderColor: theme.border,
+                    borderColor: preview.border,
                     borderWidth: 1,
-                    color: theme.text,
+                    color: preview.text,
                     borderRadius: theme.borderRadius,
                   }}
                 >

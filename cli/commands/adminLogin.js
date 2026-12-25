@@ -1,92 +1,54 @@
-import inquirer
-from "inquirer";
+import inquirer from "inquirer";
+import axios from "axios";
+import chalk from "chalk";
+import ora from "ora";
 
-import axios
-from "axios";
+import { saveToken } from "../utils/auth.js";
+import { API_BASE } from "../utils/config.js";
 
-import chalk
-from "chalk";
+export default async function adminLogin() {
+  const { adminId, password } = await inquirer.prompt([
+    {
+      name: "adminId",
+      message: "Admin ID",
+      validate: (value) => value.trim().length > 0 || "Enter your admin ID",
+    },
+    {
+      type: "password",
+      name: "password",
+      message: "Password",
+      validate: (value) => value.length > 0 || "Enter your password",
+    },
+  ]);
 
-import {
- saveToken
-}
-from "../utils/auth.js";
-import { API_BASE }
-from "../utils/config.js";
+  const spinner = ora("Signing in as admin...").start();
 
-export default async function adminLogin(){
-
- const {
-  adminId,
-  password
- } = await inquirer.prompt([
-
-  {
-   name:"adminId",
-   message:"Admin ID"
-  },
-
-  {
-   type:"password",
-
-   name:"password",
-
-   message:"Password"
-  }
-
- ]);
-
- try {
-
-  const res =
-  await axios.post(
-
-   `${API_BASE}/admin-auth/login`,
-
-   {
-    adminId,
-    password
-   }
-
-  );
-
-  saveToken(
-   res.data.token,
-   "admin"
-  );
-
-  // Confirm the token actually authenticates
-  let adminLabel = "admin";
   try {
-   const profile =
-    await axios.get(
-     `${API_BASE}/admin-auth/profile`,
-     {
-      headers:{
-       Authorization:
-        `Bearer ${res.data.token}`
-      }
-     }
+    const res = await axios.post(
+      `${API_BASE}/admin-auth/login`,
+      { adminId: adminId.trim(), password },
+      { timeout: 15000 }
     );
-   adminLabel =
-    profile.data.admin?.adminId || "admin";
-  } catch {
-   // keep generic label
+
+    const token = res.data?.token;
+    if (!token) throw new Error(res.data?.message || "No token returned");
+
+    saveToken(token, "admin");
+
+    let adminLabel = res.data.admin?.adminId || adminId.trim();
+    try {
+      const profile = await axios.get(`${API_BASE}/admin-auth/profile`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 10000,
+      });
+      adminLabel = profile.data.admin?.adminId || adminLabel;
+    } catch {
+      // Keep the label from login response.
+    }
+
+    spinner.succeed(`Logged in as ${adminLabel} (admin)`);
+  } catch (error) {
+    process.exitCode = 1;
+    spinner.fail(chalk.red(error.response?.data?.message || error.message));
   }
-
-  console.log(
-   `Logged in as ${adminLabel} (admin)`
-  );
-
- } catch (error) {
-
-  process.exitCode = 1;
-  console.error(
-   chalk.red(
-    error.response?.data?.message || error.message
-   )
-  );
-
- }
-
 }

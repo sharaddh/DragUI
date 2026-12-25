@@ -102,7 +102,7 @@ export default function Profile() {
 
       {/* Profile Info Card */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-4 pb-5 border-b border-slate-100">
+        <div className="flex flex-wrap items-center gap-4 pb-5 border-b border-slate-100">
           <div className="relative group">
             <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 text-2xl font-bold text-white shadow-lg">
               {user?.email?.[0]?.toUpperCase() || "U"}
@@ -244,7 +244,7 @@ export default function Profile() {
             onClick={handleChangePassword}
             disabled={passwordSaving || !passwordComplete}
             className={`inline-flex items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition ${
-              passwordSaved ? "bg-emerald-500" : "bg-slate-800 hover:bg-slate-700"
+              passwordSaved ? "bg-emerald-500" : "bg-cyan-500 hover:bg-cyan-600"
             } disabled:opacity-60 disabled:cursor-not-allowed`}
           >
             {passwordSaving ? (

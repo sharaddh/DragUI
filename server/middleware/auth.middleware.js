@@ -1,37 +1,28 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
-const authMiddleware = async (
-  req,
-  res,
-  next
-) => {
+const authMiddleware = async (req, res, next) => {
   try {
-    const authHeader =
-      req.headers.authorization;
+    const authHeader = req.headers.authorization;
 
-    if (
-      !authHeader ||
-      !authHeader.startsWith("Bearer ")
-    ) {
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({
         success: false,
         message: "Unauthorized",
       });
     }
 
-    const token =
-      authHeader.split(" ")[1];
+    const token = authHeader.split(" ")[1];
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET
-    );
+    if (!decoded?.userId) {
+      return res.status(403).json({
+        success: false,
+        message: "User access required",
+      });
+    }
 
-    const user =
-      await User.findById(
-        decoded.userId
-      );
+    const user = await User.findById(decoded.userId);
 
     if (!user) {
       return res.status(401).json({
@@ -43,8 +34,8 @@ const authMiddleware = async (
     req.user = user;
     req.userId = user._id;
 
-    next();
-  } catch (error) {
+    return next();
+  } catch {
     return res.status(401).json({
       success: false,
       message: "Invalid token",

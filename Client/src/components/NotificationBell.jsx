@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Bell, X, Check, Info, AlertTriangle } from "lucide-react";
+import { RowsSkeleton } from "./LoadingSkeleton";
 
 const ICONS = { info: Info, success: Check, warning: AlertTriangle };
 
@@ -64,14 +65,14 @@ export default function NotificationBell() {
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white ring-2 ring-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white ring-2 ring-[var(--ui-bg)]">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl z-50 animate-fadeIn">
+        <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-32px)] rounded-2xl border border-slate-200 bg-white shadow-xl z-50 animate-fadeIn">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <h3 className="text-sm font-semibold text-slate-900">Notifications</h3>
             {unread > 0 && (
@@ -81,9 +82,7 @@ export default function NotificationBell() {
 
           <div className="max-h-72 overflow-y-auto">
             {loading ? (
-              <div className="flex items-center justify-center py-8">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-200 border-t-cyan-500" />
-              </div>
+              <RowsSkeleton/>
             ) : loadFailed ? (
               <div className="py-8 text-center text-sm">
                 <AlertTriangle className="mx-auto h-8 w-8 text-amber-400 mb-2" />

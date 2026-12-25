@@ -1,76 +1,56 @@
+import fs from "fs";
 import os from "os";
 import path from "path";
-import fs from "fs-extra";
 
-const AUTH_DIR =
- path.join(
-  os.homedir(),
-  ".dropui"
- );
+const AUTH_DIR = path.join(os.homedir(), ".dropui");
+const AUTH_FILE = process.env.DROPUI_AUTH_FILE || path.join(AUTH_DIR, "auth.json");
 
-const AUTH_FILE =
- path.join(
-  AUTH_DIR,
-  "auth.json"
- );
+const ensureDir = () => {
+  fs.mkdirSync(path.dirname(AUTH_FILE), { recursive: true, mode: 0o700 });
+};
 
-export function saveToken(
- token,
- role = "admin"
-){
-
- fs.ensureDirSync(
-  AUTH_DIR
- );
-
- fs.writeFileSync(
-
-  AUTH_FILE,
-
-  JSON.stringify({
-   token,
-   role
-  })
-
- );
-}
-function readAuthFile() {
-  if (!fs.existsSync(AUTH_FILE)) return null;
+export function saveToken(token, role = "user") {
+  if (!token) throw new Error("Cannot save an empty token");
+  ensureDir();
+  const payload = JSON.stringify({ token, role: role === "admin" ? "admin" : "user" }, null, 2);
+  fs.writeFileSync(AUTH_FILE, payload, { mode: 0o600 });
   try {
-    return JSON.parse(fs.readFileSync(AUTH_FILE, "utf8"));
+    fs.chmodSync(AUTH_FILE, 0o600);
   } catch {
-    // Corrupt or half-written auth file - treat as logged out and remove it
-    // so the next command starts clean instead of crashing.
-    try { fs.removeSync(AUTH_FILE); } catch { /* ignore */ }
-    return null;
+    // chmod is best-effort on platforms that don't support POSIX permissions.
   }
 }
 
-export function getToken(){
-
- const auth = readAuthFile();
- return auth?.token || null;
-
+export function getAuth() {
+  try {
+    if (!fs.existsSync(AUTH_FILE)) return { token: null, role: null };
+    const data = JSON.parse(fs.readFileSync(AUTH_FILE, "utf8"));
+    if (!data || typeof data.token !== "string") return { token: null, role: null };
+    return {
+      token: data.token,
+      role: data.role === "admin" ? "admin" : "user",
+    };
+  } catch {
+    return { token: null, role: null };
+  }
 }
 
-export function getRole(){
-
- const auth = readAuthFile();
- return auth?.role ?? null;
-
+export function getToken() {
+  return getAuth().token;
 }
-export function clearToken(){
 
- if(
-  fs.existsSync(
-   AUTH_FILE
-  )
- ){
+export function getRole() {
+  return getAuth().role;
+}
 
-  fs.removeSync(
-   AUTH_FILE
-  );
+export function clearToken() {
+  try {
+    fs.rmSync(AUTH_FILE, { force: true });
+  } catch {
+    // ignore
+  }
+}
 
- }
-
+export function getAuthFile() {
+  return AUTH_FILE;
 }

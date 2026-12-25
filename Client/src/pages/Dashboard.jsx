@@ -1,258 +1,271 @@
-import { useEffect, useState, useContext } from "react";
+import { createElement, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AuthContext } from "../context/authContext";
-import { getProjects } from "../api/projects";
 import {
-  Box, Puzzle, Palette, ArrowRight, Plus,
-  TrendingUp, FileText, Sparkles, Clock, User, AlertTriangle,
+  Box, Plus, ArrowRight, Globe, Lock, Clock, Sparkles, Terminal,
+  Layers, Copy, Check, Palette, BookOpen, Inbox, ExternalLink, RefreshCw,
 } from "lucide-react";
-import { CardSkeleton, TableRowSkeleton } from "../components/LoadingSkeleton";
-import EmptyState from "../components/EmptyState";
+import { useAuth } from "../context/useAuth";
+import { getProjects } from "../api/projects";
+import { copyText } from "../utils/clipboard";
+import CreateProjectModal from "../components/CreateProjectModal";
+import { RowsSkeleton, Skeleton } from "../components/LoadingSkeleton";
+
+const TEMPLATES = [
+  { key: "blank", name: "Blank page", desc: "Start from scratch", title: "+" },
+  { key: "landing", name: "Landing page", desc: "Hero & call to action", title: "Ideas into motion." },
+  { key: "portfolio", name: "Portfolio", desc: "Personal showcase", title: "Alex Morgan" },
+  { key: "contact", name: "Contact page", desc: "Form & inbox", title: "Let’s talk." },
+];
+
+function StatCard({ label, value, hint, icon: Icon, loading }) {
+  return (
+    <div className="ui-card ui-card-hover p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-[12.5px] font-medium" style={{ color: "var(--ui-muted)" }}>{label}</p>
+        <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: "var(--ui-soft)", color: "var(--ui-muted)" }}>
+          {createElement(Icon, { size: 15, strokeWidth: 1.9 })}
+        </span>
+      </div>
+      {loading ? (
+        <Skeleton className="mt-2.5 h-[26px] w-16"/>
+      ) : (
+        <p className="mt-2.5 text-[26px] font-semibold leading-none tracking-[-0.03em]">{value}</p>
+      )}
+      <p className="mt-2 text-[11.5px]" style={{ color: "var(--ui-muted)" }}>{hint}</p>
+    </div>
+  );
+}
+
+function HeroWindow() {
+  return (
+    <div className="hero-window" aria-hidden="true">
+      <div className="hero-bar">
+        <span /><span /><span />
+        <i>dropui.app/p/live</i>
+      </div>
+      <div className="hero-page">
+        <span className="hero-pill">ORBIT ✳ STUDIO</span>
+        <strong>Ideas into motion.</strong>
+        <em>Thoughtful digital products for ambitious teams.</em>
+        <span className="hero-cta">Get in touch ↗</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [stats, setStats] = useState({ total: 0, published: 0, drafts: 0 });
+  const [loadError, setLoadError] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [copied, setCopied] = useState("");
 
-  useEffect(() => {
-    loadProjects();
-  }, []);
-
-  const loadProjects = async () => {
+  const loadProjects = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setLoadError("");
     try {
       const res = await getProjects();
-      const list = res.data?.projects || [];
-      setProjects(list.slice(0, 4));
-      setStats({
-        total: list.length,
-        published: list.filter((p) => p.isPublished).length,
-        drafts: list.filter((p) => !p.isPublished).length,
-      });
+      setProjects(res.data.projects || []);
     } catch {
-      setProjects([]);
-      setError("Could not load your projects. Check the server and try again.");
+      setLoadError("Could not load your projects right now.");
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => { loadProjects(); }, [loadProjects]);
+
+  const copy = async (label, text) => {
+    if (await copyText(text)) {
+      setCopied(label);
+      setTimeout(() => setCopied(""), 1500);
+    }
   };
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return "—";
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
-  };
-
-  const isNewUser = !loading && !error && stats.total === 0;
-  const statCards = [
-    { label: "Total Projects", value: stats.total, icon: Box, color: "text-cyan-500", bg: "bg-cyan-50" },
-    { label: "Published", value: stats.published, icon: TrendingUp, color: "text-emerald-500", bg: "bg-emerald-50" },
-    { label: "Drafts", value: stats.drafts, icon: FileText, color: "text-amber-500", bg: "bg-amber-50" },
-  ];
-  const quickLinks = [
-    { to: "/builder", label: "Open Builder", icon: Puzzle, desc: "Drag & drop UI builder" },
-    { to: "/projects", label: "My Projects", icon: Box, desc: "View all your projects" },
-    { to: "/theme", label: "Theme Editor", icon: Palette, desc: "Customize global theme" },
-  ];
+  const recent = projects.slice(0, 5);
+  const publicCount = projects.filter((p) => p.isPublic).length;
+  const privateCount = projects.length - publicCount;
+  const liveCount = projects.filter((p) => p.isPublic && p.design).length;
+  const lastUpdated = projects[0]?.updatedAt
+    ? new Date(projects[0].updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+    : "—";
+  const firstName = user?.username || user?.email?.split("@")[0] || "there";
 
   return (
-    <div className="space-y-8 animate-fadeIn">
-      {/* Header with welcome */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900">
-            {isNewUser ? "Welcome to DropUI!" : "Dashboard"}
-          </h1>
-          <p className="mt-1 text-slate-500">
-            {isNewUser
-              ? "Start building your first project with drag & drop"
-              : `Welcome back${user?.username ? `, ${user.username}` : ""}! Manage your projects and settings.`
-            }
-          </p>
-        </div>
-        {!loading && !isNewUser && (
-          <Link
-            to="/profile"
-            className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-          >
-            <User className="h-4 w-4" />
-            Profile
-          </Link>
-        )}
-      </div>
-
-      {/* New user welcome banner */}
-      {error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 animate-fadeIn">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-500">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <p className="text-sm font-medium text-slate-700">{error}</p>
-          </div>
-          <button
-            onClick={loadProjects}
-            className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-red-600 shadow-sm transition hover:bg-red-100"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {isNewUser && (
-        <div className="rounded-2xl border border-cyan-200 bg-gradient-to-r from-cyan-50 to-blue-50 p-6 shadow-sm">
-          <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-cyan-500 text-white shadow-lg shadow-cyan-500/20">
-              <Sparkles className="h-6 w-6" />
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">Get Started in 3 Steps</h2>
-              <ol className="mt-3 space-y-2 text-sm text-slate-600">
-                <li className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500 text-[10px] font-bold text-white">1</span>
-                  Create a new project from the Projects page
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500 text-[10px] font-bold text-white">2</span>
-                  Drag and drop components onto the canvas in the Builder
-                </li>
-                <li className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500 text-[10px] font-bold text-white">3</span>
-                  Export your code or publish your project
-                </li>
-              </ol>
-              <Link
-                to="/builder"
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-600"
-              >
-                <Plus className="h-4 w-4" />
-                Create Your First Project
+    <div className="ui-enter space-y-8">
+      {/* Hero */}
+      <section className="ui-card relative overflow-hidden p-6 sm:p-8" style={{ boxShadow: "var(--ui-shadow-lg)" }}>
+        <div className="ui-dots pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
+        <div className="ui-orb -right-16 -top-24 h-72 w-72" style={{ background: "radial-gradient(circle, #8b5cf6, transparent 68%)", opacity: 0.28 }} aria-hidden="true" />
+        <div className="ui-orb -bottom-28 left-1/3 h-56 w-56" style={{ background: "radial-gradient(circle, #3b82f6, transparent 68%)", opacity: 0.18 }} aria-hidden="true" />
+        <div className="relative grid items-center gap-8 lg:grid-cols-[1.25fr_1fr]">
+          <div>
+            <span className="ui-badge"><Sparkles size={12} style={{ color: "var(--ui-accent)" }} /> Your design studio</span>
+            <h1 className="mt-4 text-[30px] font-semibold leading-[1.12] tracking-[-0.035em] sm:text-[38px]">
+              Welcome back, <span className="ui-gradient-text">{firstName}</span>
+            </h1>
+            <p className="mt-3 max-w-md text-[14px] leading-6" style={{ color: "var(--ui-muted)" }}>
+              Design responsive pages on a visual canvas, publish them with one click and collect messages from your visitors.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <button type="button" onClick={() => setModalOpen(true)} className="ui-btn ui-btn-primary ui-shine">
+                <Plus size={15} /> New project
+              </button>
+              <Link to="/builder" className="ui-btn no-underline">
+                <Layers size={15} /> Open builder
+              </Link>
+              <Link to="/docs" className="ui-btn ui-btn-ghost no-underline" style={{ color: "var(--ui-muted)" }}>
+                <BookOpen size={15} /> Docs
               </Link>
             </div>
           </div>
+          <div className="hidden justify-self-end sm:block"><HeroWindow /></div>
         </div>
-      )}
+      </section>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-        {loading ? (
-          <>
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </>
-        ) : (
-          statCards.map((card) => (
-            <div
-              key={card.label}
-              className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md hover:-translate-y-0.5"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-slate-500">{card.label}</p>
-                <div className={`rounded-xl ${card.bg} p-2.5 ${card.color}`}>
-                  <card.icon className="h-5 w-5" />
-                </div>
-              </div>
-              <p className="mt-3 text-3xl font-bold text-slate-900">{card.value}</p>
-              <div className="mt-2 h-1 w-full rounded-full bg-slate-100">
-                <div
-                  className="h-1 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-500"
-                  style={{ width: `${stats.total ? (card.value / stats.total) * 100 : 0}%` }}
-                />
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4" aria-label="Workspace stats">
+        <StatCard label="Total projects" value={projects.length} hint="Saved in your workspace" icon={Box} loading={loading} />
+        <StatCard label="Published pages" value={liveCount} hint="Live and shareable" icon={Globe} loading={loading} />
+        <StatCard label="Private drafts" value={privateCount} hint="Visible only to you" icon={Lock} loading={loading} />
+        <StatCard label="Last activity" value={lastUpdated} hint="Most recent project update" icon={Clock} loading={loading} />
+      </section>
 
-      {/* Quick Links */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {quickLinks.map((link) => (
-          <Link
-            key={link.to}
-            to={link.to}
-            className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:border-cyan-200 hover:shadow-md hover:-translate-y-0.5"
-          >
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 transition group-hover:bg-cyan-100 group-hover:scale-110">
-              <link.icon className="h-6 w-6" />
-            </div>
-            <h3 className="font-semibold text-slate-900">{link.label}</h3>
-            <p className="mt-1 text-sm text-slate-500">{link.desc}</p>
-            <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-cyan-600 transition group-hover:gap-2">
-              Get started <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </span>
-          </Link>
-        ))}
-      </div>
-
-      {/* Recent Projects */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-slate-400" />
-            <h2 className="text-lg font-semibold text-slate-900">Recent Projects</h2>
+      {/* Templates */}
+      <section>
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-[17px] font-semibold tracking-[-0.02em]">Start from a template</h2>
+            <p className="mt-1 text-[13px]" style={{ color: "var(--ui-muted)" }}>Editable pages with layout, palette and typography ready to go.</p>
           </div>
-          <Link to="/projects" className="text-sm font-medium text-cyan-600 hover:text-cyan-700 transition">
-            View all
-          </Link>
+          <Link to="/builder" className="ui-btn ui-btn-ghost ui-btn-sm hidden no-underline sm:inline-flex">Blank canvas <ArrowRight size={13} /></Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {TEMPLATES.map((tpl) => (
+            <Link key={tpl.key} to={tpl.key === "blank" ? "/builder" : `/builder?layout=${tpl.key}`} className="ui-card ui-card-hover group block overflow-hidden no-underline" style={{ color: "var(--ui-ink)" }}>
+              <div className={`tpl tpl-${tpl.key}`}>
+                <strong>{tpl.title}</strong>
+                {tpl.key !== "blank" && <><i /><i /><span /></>}
+              </div>
+              <div className="flex items-center justify-between gap-2 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold">{tpl.name}</p>
+                  <p className="truncate text-[11.5px]" style={{ color: "var(--ui-muted)" }}>{tpl.desc}</p>
+                </div>
+                <ArrowRight size={15} className="shrink-0 transition-transform group-hover:translate-x-0.5" style={{ color: "var(--ui-muted)" }} />
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Recent + side */}
+      <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.65fr_1fr]">
+        <div className="ui-card overflow-hidden">
+          <div className="flex items-center justify-between gap-4 border-b px-5 py-4" style={{ borderColor: "var(--ui-line)" }}>
+            <div>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Recent projects</h2>
+              <p className="mt-0.5 text-[12px]" style={{ color: "var(--ui-muted)" }}>Jump back into your latest work</p>
+            </div>
+            <Link to="/projects" className="ui-btn ui-btn-ghost ui-btn-sm no-underline" style={{ color: "var(--ui-muted)" }}>View all <ArrowRight size={13} /></Link>
+          </div>
+
+          {loading ? (
+            <RowsSkeleton/>
+          ) : loadError ? (
+            <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+              <p className="text-[13px] font-medium" style={{ color: "#dc2626" }}>{loadError}</p>
+              <button type="button" onClick={loadProjects} className="ui-btn ui-btn-sm"><RefreshCw size={13} /> Retry</button>
+            </div>
+          ) : recent.length === 0 ? (
+            <div className="flex flex-col items-center px-6 py-12 text-center">
+              <span className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: "var(--ui-accent-soft)", color: "var(--ui-accent)" }}><Layers size={20} /></span>
+              <p className="mt-4 text-[14px] font-semibold">No projects yet</p>
+              <p className="mt-1 max-w-xs text-[12.5px] leading-5" style={{ color: "var(--ui-muted)" }}>Create your first project and start dragging elements onto the canvas.</p>
+              <button type="button" onClick={() => setModalOpen(true)} className="ui-btn ui-btn-primary ui-btn-sm mt-5"><Plus size={14} /> Create project</button>
+            </div>
+          ) : (
+            <ul>
+              {recent.map((project, index) => {
+                const id = project.projectId || project._id;
+                const live = project.isPublic && project.design;
+                return (
+                  <li key={project._id || id} className="dash-row" style={{ borderTop: index ? "1px solid var(--ui-line)" : undefined }}>
+                    <span className="dash-proj-icon"><Box size={16} /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-semibold">{project.name}</p>
+                      <p className="truncate text-[12px]" style={{ color: "var(--ui-muted)" }}>
+                        {project.description || "No description"} · Updated {project.updatedAt ? new Date(project.updatedAt).toLocaleDateString() : "—"}
+                      </p>
+                    </div>
+                    <span className={`ui-badge ${live ? "ui-badge-live" : ""}`}>
+                      {live && <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />}
+                      {live ? "Live" : project.isPublic ? "Public" : "Private"}
+                    </span>
+                    {live && (
+                      <Link to={`/p/${id}`} target="_blank" className="ui-btn ui-btn-ghost ui-icon-btn !h-8 !w-8" title="View live page" aria-label="View live page"><ExternalLink size={14} /></Link>
+                    )}
+                    <Link to={`/builder?project=${id}`} className="ui-btn ui-btn-sm no-underline">Open</Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
-        {loading ? (
-          <div className="mt-4 divide-y divide-slate-100">
-            <TableRowSkeleton />
-            <TableRowSkeleton />
-            <TableRowSkeleton />
-          </div>
-        ) : projects.length === 0 ? (
-          <div className="mt-6">
-            <EmptyState
-              icon={Box}
-              title="No projects yet"
-              description="Create your first drag-and-drop project to get started"
-              actionLabel="Create Project"
-              actionTo="/builder"
-            />
-          </div>
-        ) : (
-          <div className="mt-4 divide-y divide-slate-100">
-            {projects.map((project) => (
-              <div key={project._id} className="flex items-center justify-between py-3.5 transition hover:bg-slate-50/50 -mx-2 px-2 rounded-lg">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600">
-                    <Box className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-900">{project.name}</p>
-                    <p className="truncate text-sm text-slate-500">
-                      {project.type || "frontend"} &middot; {formatDate(project.updatedAt)}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${
-                      project.isPublished
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
-                    {project.isPublished ? "Published" : "Draft"}
-                  </span>
-                  <Link
-                    to={`/builder?project=${project.projectId || project._id}`}
-                    className="text-sm font-medium text-cyan-600 hover:text-cyan-700 transition"
-                  >
-                    Open
+        <div className="space-y-5">
+          <div className="ui-card p-5">
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 place-items-center rounded-lg" style={{ background: "var(--ui-accent-soft)", color: "var(--ui-accent)" }}><Sparkles size={14} /></span>
+              <h2 className="text-[14px] font-semibold">Quick start</h2>
+            </div>
+            <ol className="mt-4 space-y-1">
+              {[
+                [Plus, "Create a project", "Pick a template or blank page", "/builder"],
+                [Palette, "Customize your design", "Elements, colors, typography", "/builder"],
+                [Globe, "Publish & share", "Get a live link to send anyone", "/docs#publishing"],
+                [Inbox, "Read form messages", "Submissions land in your inbox", "/docs#forms"],
+              ].map(([Icon, title, desc, to], i) => (
+                <li key={title}>
+                  <Link to={to} className="dash-step no-underline" style={{ color: "var(--ui-ink)" }}>
+                    <span className="dash-step-num">{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[12.5px] font-medium">{title}</span>
+                      <span className="block truncate text-[11.5px]" style={{ color: "var(--ui-muted)" }}>{desc}</span>
+                    </span>
+                    {createElement(Icon, { size: 14, style: { color: "var(--ui-muted)" } })}
                   </Link>
-                </div>
-              </div>
-            ))}
+                </li>
+              ))}
+            </ol>
           </div>
-        )}
-      </div>
+
+          <div className="ui-card overflow-hidden p-5">
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 place-items-center rounded-lg" style={{ background: "var(--ui-soft)", color: "var(--ui-muted)" }}><Terminal size={14} /></span>
+              <h2 className="text-[14px] font-semibold">DropUI CLI</h2>
+              <Link to="/docs#cli" className="ml-auto text-[11.5px] font-medium no-underline" style={{ color: "var(--ui-accent)" }}>Docs</Link>
+            </div>
+            <p className="mt-3 text-[12px] leading-5" style={{ color: "var(--ui-muted)" }}>Export any project to React + Vite from your terminal.</p>
+            <div className="mt-3 space-y-2">
+              {[
+                ["install", "npm i -g dropui-cli"],
+                ["pull", projects[0] ? `dropui pull ${projects[0].projectId || projects[0]._id}` : "dropui pull <projectId>"],
+              ].map(([label, cmd]) => (
+                <button key={label} type="button" onClick={() => copy(label, cmd)}
+                  className="flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left font-mono text-[11.5px] transition-colors hover:border-[var(--ui-accent)]"
+                  style={{ borderColor: "var(--ui-line)", background: "var(--ui-soft)", color: "var(--ui-ink)" }} title={`Copy ${cmd}`}>
+                  <span className="truncate">$ {cmd}</span>
+                  <span className="ml-auto shrink-0" style={{ color: "var(--ui-muted)" }}>{copied === label ? <Check size={13} /> : <Copy size={13} />}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <CreateProjectModal open={modalOpen} onClose={() => { setModalOpen(false); loadProjects(); }} />
     </div>
   );
 }

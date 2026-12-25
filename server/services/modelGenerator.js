@@ -1,4 +1,4 @@
-import getOpenAI from "./aiService.js";
+import { getOpenAI } from "./aiService.js";
 
 export const generateModel =
 async (
@@ -6,10 +6,8 @@ async (
  fields
 ) => {
 
- const openai = getOpenAI();
-
  const response =
- await openai.chat.completions.create({
+ await getOpenAI().chat.completions.create({
 
   model:"gpt-4o",
 

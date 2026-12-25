@@ -1,96 +1,80 @@
-import inquirer
-from "inquirer";
+import inquirer from "inquirer";
+import axios from "axios";
+import chalk from "chalk";
+import ora from "ora";
 
-import axios
-from "axios";
+import { getAuth } from "../../utils/auth.js";
+import { API_BASE } from "../../utils/config.js";
 
-import chalk
-from "chalk";
-
-import ora
-from "ora";
-
-import {
- getToken
+function extractCode(data) {
+  if (!data) return "";
+  if (typeof data === "string") {
+    const cleaned = data
+      .trim()
+      .replace(/^```(?:json|jsx|js|javascript|tsx|ts)?\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+    try {
+      const parsed = JSON.parse(cleaned);
+      if (parsed && typeof parsed.code === "string") return parsed.code;
+    } catch {
+      // Raw JSX/JS response
+    }
+    return cleaned;
+  }
+  if (typeof data.component?.code === "string") return data.component.code;
+  if (typeof data.code === "string") return data.code;
+  if (typeof data.data === "string") return extractCode(data.data);
+  if (typeof data.data?.code === "string") return data.data.code;
+  return "";
 }
-from "../../utils/auth.js";
-import { API_BASE }
 
-from "../../utils/config.js";
+export default async function generate() {
+  const { token, role } = getAuth();
 
-export default async function generate(){
-
- const spinner =
-  ora(
-   "Generating..."
-  ).start();
-
- try{
-
-  const token =
-   getToken();
-
-  if(
-   !token
-  ){
-
-   process.exitCode = 1;
-   spinner.fail(
-    chalk.red(
-     "Not logged in. Run 'dropui login' first."
-    )
-   );
-   return;
-
+  if (!token) {
+    process.exitCode = 1;
+    console.log(chalk.red("Not logged in. Run 'dropui admin-login' first."));
+    return;
   }
 
-  const {
-   prompt
-  } = await inquirer.prompt([
+  if (role !== "admin") {
+    process.exitCode = 1;
+    console.log(chalk.red("AI component generation requires an admin session."));
+    console.log(chalk.gray("Run 'dropui admin-login' to authenticate as an administrator."));
+    return;
+  }
 
-   {
-    name:"prompt",
-
-    message:
-     "Describe component"
-   }
-
+  const { prompt } = await inquirer.prompt([
+    {
+      name: "prompt",
+      message: "Describe the component",
+      validate: (value) => value.trim().length > 0 || "Enter a prompt",
+    },
   ]);
 
-  const res =
-   await axios.post(
+  const spinner = ora("Generating component...").start();
 
-    `${API_BASE}/ai/generate`,
+  try {
+    const res = await axios.post(
+      `${API_BASE}/ai/generate`,
+      { prompt: prompt.trim() },
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 120000,
+      }
+    );
 
-    {
-     prompt
-    },
-
-    {
-     headers:{
-      Authorization:
-       `Bearer ${token}`
-     }
+    const code = extractCode(res.data);
+    if (!code) {
+      throw new Error("The AI response did not contain component code.");
     }
 
-   );
-
-  spinner.succeed();
-
-  console.log(
-   res.data?.component?.code ?? res.data?.code ?? "(empty response)"
-  );
-
- }catch(error){
-
-  process.exitCode = 1;
-
-  spinner.fail(
-   chalk.red(
-    error.response?.data?.message || error.message
-   )
-  );
-
- }
-
+    spinner.succeed("Component generated");
+    console.log("");
+    console.log(code);
+  } catch (error) {
+    process.exitCode = 1;
+    spinner.fail(chalk.red(error.response?.data?.message || error.message));
+  }
 }

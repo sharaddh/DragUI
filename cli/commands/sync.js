@@ -1,52 +1,36 @@
-import axios from "axios";
 import chalk from "chalk";
 import ora from "ora";
-import { API_BASE } from "../utils/config.js";
 
-export default async function sync(){
+import { getRegistry } from "../services/registry.js";
 
- const spinner =
-  ora(
-   "Syncing..."
-  ).start();
+export default async function sync() {
+  const spinner = ora("Syncing registry index...").start();
 
- try{
+  try {
+    const data = await getRegistry();
+    const components = Array.isArray(data?.components) ? data.components : [];
 
-  const res =
-   await axios.get(
+    spinner.succeed(`Registry synced — ${components.length} component${components.length === 1 ? "" : "s"}`);
 
-    `${API_BASE}/registry`
+    if (!components.length) {
+      console.log(chalk.gray("The public registry is currently empty."));
+      return;
+    }
 
-   );
-
-  spinner.succeed();
-
-  const count =
-   res.data?.components?.length ?? 0;
-
-  if (
-   !count
-  ) {
-   console.log(
-    chalk.yellow("Registry is empty")
-   );
-   return;
+    const preview = components.slice(0, 15);
+    console.log("");
+    for (const component of preview) {
+      const name = component.name || component.slug || "unnamed";
+      const version = component.version ? chalk.gray(`v${component.version}`) : "";
+      const category = component.category ? chalk.magenta(` [${component.category}]`) : "";
+      console.log(`  ${chalk.cyan(name)} ${version}${category}`);
+    }
+    if (components.length > preview.length) {
+      console.log(chalk.gray(`  …and ${components.length - preview.length} more`));
+    }
+    console.log("");
+  } catch (error) {
+    process.exitCode = 1;
+    spinner.fail(chalk.red(error.response?.data?.message || error.message));
   }
-
-  console.log(
-   `${count} component${count === 1 ? "" : "s"} available in the registry`
-  );
-
- }catch(error){
-
-  process.exitCode = 1;
-
-  spinner.fail(
-   chalk.red(
-    error.message
-   )
-  );
-
- }
-
 }

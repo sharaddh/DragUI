@@ -1,78 +1,39 @@
-import {
- execFileSync
-}
-from "child_process";
+import { execFileSync } from "child_process";
+import { detectPackageManager } from "./packageManager.js";
 
-import {
- detectPackageManager
-}
-from "./packageManager.js";
+// Accepts plain package names, scoped packages and version specifiers.
+const SAFE_PACKAGE =
+  /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:@[a-zA-Z0-9._^~*<>=|-]+)?$/;
 
-const PACKAGE_NAME_PATTERN =
- /^[A-Za-z0-9@\/._^~*-]+$/;
+export default function installPackages(packages = []) {
+  const requested = (Array.isArray(packages) ? packages : [])
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter(Boolean);
 
-const MANAGER_ARGS = {
- npm: ["install"],
- pnpm: ["add"],
- yarn: ["add"]
-};
+  if (!requested.length) return;
 
-export default function installPackages(
- packages=[]
-){
+  const safe = requested.filter((name) => SAFE_PACKAGE.test(name) && !name.startsWith("-"));
 
- if(
-  !packages.length
- ){
-  return;
- }
-
- packages.forEach(
-  name=>{
-
-   if(
-    !PACKAGE_NAME_PATTERN.test(
-     name
-    )
-   ){
-
-    throw new Error(
-     `Invalid package name: ${name}`
-    );
-
-   }
-
+  if (!safe.length) {
+    throw new Error("Dependency names contain invalid package specifiers");
   }
- );
 
- const manager =
-  detectPackageManager();
+  const unique = [...new Set(safe)];
+  const manager = detectPackageManager();
 
- const args =
-  MANAGER_ARGS[manager];
+  let command = "npm";
+  let args = ["install", ...unique];
 
- if(
-  !args
- ){
-
-  throw new Error(
-   `Unsupported package manager: ${manager}`
-  );
-
- }
-
- // execFileSync with an argument array avoids interpolating registry-supplied
- // package names into a shell string.
- execFileSync(
-  manager,
-  [
-   ...args,
-   ...packages
-  ],
-  {
-   stdio:"inherit",
-   shell:false
+  if (manager === "pnpm") {
+    command = "pnpm";
+    args = ["add", ...unique];
+  } else if (manager === "yarn") {
+    command = "yarn";
+    args = ["add", ...unique];
   }
- );
 
+  execFileSync(command, args, {
+    stdio: "inherit",
+    shell: process.platform === "win32",
+  });
 }

@@ -1,117 +1,54 @@
 import fs from "fs";
 
-import chalk from "chalk";
+const LOCKFILE = "dropui.lock";
 
-const LOCKFILE =
- "dropui.lock";
+const emptyLock = () => ({ components: {}, files: {} });
 
-function normalizeEntry(
- name,
- entry
-){
-
- // Legacy lockfiles stored a bare version string with a flat <name>.jsx file.
- if (
-  typeof entry === "string" ||
-  entry === null ||
-  entry === undefined
- ) {
-  return {
-   version: typeof entry === "string" ? entry : null,
-   files: [`${name}.jsx`]
-  };
- }
-
- return {
-  version: entry.version ?? null,
-  files: entry.files?.length ? entry.files : [`${name}.jsx`]
- };
-
+export function getLockfilePath() {
+  return LOCKFILE;
 }
 
-export function readLockfile(){
+export function readLockfile() {
+  if (!fs.existsSync(LOCKFILE)) {
+    return emptyLock();
+  }
 
- if(
-  !fs.existsSync(
-   LOCKFILE
-  )
- ){
-
-  return {
-   components:{}
-  };
-
- }
-
- try {
-
-  const data = JSON.parse(
-
-   fs.readFileSync(
-    LOCKFILE,
-    "utf8"
-   )
-
-  );
-
-  return {
-   ...data,
-   components: Object.fromEntries(
-    Object.entries(data?.components ?? {}).map(([name, entry]) => [
-     name,
-     normalizeEntry(name, entry)
-    ])
-   )
-  };
-
- } catch {
-
-  // Corrupt or half-written lockfile - fall back to an empty one instead of
-  // crashing on a raw SyntaxError.
-  console.error(chalk.yellow("dropui.lock is corrupt - starting a new one"));
-  return {
-   components:{}
-  };
-
- }
-
+  try {
+    const parsed = JSON.parse(fs.readFileSync(LOCKFILE, "utf8"));
+    if (!parsed || typeof parsed !== "object") {
+      throw new Error("not an object");
+    }
+    return {
+      ...parsed,
+      components:
+        parsed.components && typeof parsed.components === "object"
+          ? parsed.components
+          : {},
+      files:
+        parsed.files && typeof parsed.files === "object" ? parsed.files : {},
+    };
+  } catch (error) {
+    throw new Error(`dropui.lock is invalid: ${error.message}. Fix or delete it and reinstall components.`);
+  }
 }
 
-export function saveLockfile(
- data
-){
-
- fs.writeFileSync(
-
-  LOCKFILE,
-
-  JSON.stringify(
-   data,
-   null,
-   2
-  )
-
- );
-
+export function saveLockfile(data) {
+  fs.writeFileSync(LOCKFILE, JSON.stringify(data, null, 2) + "\n");
 }
 
-export function addComponent(
- name,
- { version, files = [] } = {}
-){
+export function addComponent(name, version, files) {
+  if (!name) throw new Error("Component name is required");
+  const lock = readLockfile();
+  lock.components[name] = version || "1.0.0";
+  if (Array.isArray(files) && files.length) {
+    lock.files[name] = files;
+  }
+  saveLockfile(lock);
+}
 
- const lock =
-  readLockfile();
-
- lock.components[
-  name
- ] = {
-  version,
-  files
- };
-
- saveLockfile(
-  lock
- );
-
+export function removeComponent(name) {
+  const lock = readLockfile();
+  delete lock.components[name];
+  if (lock.files) delete lock.files[name];
+  saveLockfile(lock);
 }

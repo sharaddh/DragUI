@@ -1,120 +1,68 @@
 import fs from "fs";
-
+import axios from "axios";
 import chalk from "chalk";
 
-import axios from "axios";
+import { getAuth } from "../utils/auth.js";
+import { API_BASE, CLIENT_URL } from "../utils/config.js";
 
-import {
- getToken
-}
-from "../utils/auth.js";
-import { API_BASE }
+export default async function doctor() {
+  const results = [];
+  const record = (label, ok, detail = "") => {
+    results.push({ ok });
+    const icon = ok ? chalk.green("✓") : chalk.red("✗");
+    console.log(`  ${icon} ${label}${detail ? chalk.gray(` — ${detail}`) : ""}`);
+  };
 
-from "../utils/config.js";
+  console.log("");
+  console.log(chalk.bold("DropUI Doctor"));
+  console.log("");
 
-export default async function doctor(){
+  const nodeMajor = Number(process.versions.node.split(".")[0]);
+  record("Node.js >= 18", nodeMajor >= 18, `v${process.versions.node}`);
 
- const checks = [];
+  record("package.json", fs.existsSync("package.json"), process.cwd());
+  record("dropui.config.json", fs.existsSync("dropui.config.json"));
+  const hasLock = fs.existsSync("dropui.lock");
+  record("dropui.lock", true, hasLock ? "" : "not created yet");
 
- console.log(
-  "\nDropUI Doctor\n"
- );
-
- const files = [
-  ["package.json", "package.json"],
-  ["dropui.config.json", "config"],
-  ["dropui.lock", "lockfile"]
- ];
-
- for (
-  const [file, label]
-  of files
- ) {
-  const ok =
-   fs.existsSync(file);
-  checks.push(ok);
-  console.log(
-   ok
-    ? chalk.green(`✓ ${label}`)
-    : chalk.red(`✗ ${label}`)
+  const { token, role } = getAuth();
+  record(
+    "Authentication",
+    Boolean(token),
+    token ? `signed in as ${role || "user"}` : `run 'dropui login' or 'dropui admin-login'`
   );
- }
 
- const token =
-  getToken();
-
- if (
-  !token
- ) {
-  checks.push(false);
-  console.log(
-   chalk.red(
-    "✗ auth token (run 'dropui login')"
-   )
-  );
- } else {
+  console.log("");
+  console.log(chalk.gray(`  API: ${API_BASE}`));
+  console.log(chalk.gray(`  Client: ${CLIENT_URL}`));
 
   try {
-
-   await axios.get(
-    `${API_BASE}/cli/me`,
-    {
-     headers:{
-      Authorization:
-       `Bearer ${token}`
-     }
-    }
-   );
-
-   checks.push(true);
-   console.log(
-    chalk.green(
-     "✓ auth token"
-    )
-   );
-
+    const res = await axios.get(`${API_BASE}/health`, { timeout: 5000 });
+    record("API reachable", res.status >= 200 && res.status < 300, `HTTP ${res.status}`);
   } catch (error) {
-
-   checks.push(false);
-   console.log(
-    chalk.red(
-     `✗ auth token (${error.response?.data?.message || error.code || error.message})`
-    )
-   );
-
+    record("API reachable", false, error.response ? `HTTP ${error.response.status}` : error.message);
   }
 
- }
+  if (token) {
+    try {
+      const endpoint = role === "admin" ? "/admin-auth/profile" : "/auth/profile";
+      const res = await axios.get(`${API_BASE}${endpoint}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 5000,
+      });
+      const account = res.data?.admin || res.data?.user || res.data || {};
+      record("Session valid", true, account.adminId || account.username || account.email || role);
+    } catch (error) {
+      record("Session valid", false, error.response?.data?.message || error.message);
+    }
+  }
 
- try {
-
-  await axios.get(
-   `${API_BASE}/registry`,
-   { timeout: 5000 }
-  );
-
-  checks.push(true);
-  console.log(
-   chalk.green(
-    `✓ API reachable (${API_BASE})`
-   )
-  );
-
- } catch (error) {
-
-  checks.push(false);
-  console.log(
-   chalk.red(
-    `✗ API unreachable (${error.code || error.message})`
-   )
-  );
-
- }
-
- if (
-  checks.some(ok => !ok)
- ) {
-  process.exitCode = 1;
- }
-
+  const failures = results.filter((result) => !result.ok).length;
+  console.log("");
+  if (failures) {
+    process.exitCode = 1;
+    console.log(chalk.red(`${failures} check${failures === 1 ? "" : "s"} need attention.`));
+  } else {
+    console.log(chalk.green("All checks passed."));
+  }
 }

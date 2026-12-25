@@ -1,36 +1,12 @@
 import chalk from "chalk";
+import { clearToken, getAuth } from "../utils/auth.js";
 
-import {
- getToken,
- clearToken
-}
-from "../utils/auth.js";
-
-export default function logout(){
-
- const token =
-  getToken();
-
- if(
-  !token
- ){
-
-  console.log(
-   chalk.yellow(
-    "Not logged in"
-   )
-  );
-
-  return;
-
- }
-
- clearToken();
-
- console.log(
-  chalk.green(
-   "Logged out"
-  )
- );
-
+export default function logout() {
+  const { token } = getAuth();
+  clearToken();
+  if (token) {
+    console.log(chalk.green("✓ Logged out. Stored credentials removed."));
+  } else {
+    console.log(chalk.gray("No stored credentials found."));
+  }
 }

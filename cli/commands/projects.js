@@ -28,8 +28,10 @@ export default async function projects() {
   const spinner = ora("Fetching your projects...").start();
 
   try {
+    const token = getToken();
     const res = await axios.get(`${API}/projects/list`, {
-      headers: { Authorization: `Bearer ${getToken()}` },
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 15000,
     });
 
     spinner.succeed("Projects loaded");
@@ -64,6 +66,10 @@ export default async function projects() {
     );
   } catch (error) {
     process.exitCode = 1;
+    if (error.response?.status === 401) {
+      spinner.fail(chalk.red("Session expired or invalid. Run 'dropui login' again."));
+      return;
+    }
     spinner.fail(chalk.red(error.response?.data?.message || error.message));
   }
 }

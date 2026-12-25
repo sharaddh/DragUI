@@ -6,7 +6,7 @@ import {
   ArrowUpDown, Grid3X3, List, Terminal, Copy, Check, X,
 } from "lucide-react";
 import CreateProjectModal from "../components/CreateProjectModal";
-import { ProjectCardSkeleton } from "../components/LoadingSkeleton";
+import { ProjectCardSkeleton, RowsSkeleton } from "../components/LoadingSkeleton";
 import EmptyState from "../components/EmptyState";
 import { copyText } from "../utils/clipboard";
 
@@ -204,18 +204,7 @@ export default function Projects() {
           </div>
         ) : (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="space-y-4">
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="flex items-center gap-4 animate-pulse">
-                  <div className="h-10 w-10 rounded-xl bg-slate-200" />
-                  <div className="flex-1">
-                    <div className="h-4 w-48 rounded bg-slate-200" />
-                    <div className="mt-1 h-3 w-32 rounded bg-slate-200" />
-                  </div>
-                  <div className="h-6 w-20 rounded-full bg-slate-200" />
-                </div>
-              ))}
-            </div>
+            <RowsSkeleton count={6}/>
           </div>
         )
       ) : filtered.length === 0 ? (
@@ -240,6 +229,7 @@ export default function Projects() {
                     <Box className="h-5 w-5" />
                   </div>
                   <div className="flex gap-1">
+                    {project.isPublic && project.design && <a className="tool" href={`/p/${id}`} target="_blank" rel="noreferrer">View live ↗</a>}
                     <button
                       onClick={() => navigate(`/builder?project=${id}`)}
                       aria-label={`Open project ${project.name}`}
@@ -326,6 +316,7 @@ export default function Projects() {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-3 ml-4">
+                    {project.isPublic && project.design && <a className="tool" href={`/p/${id}`} target="_blank" rel="noreferrer">View live ↗</a>}
                     <span className={`rounded-full px-3 py-1 text-xs font-medium ${
                       project.isPublished ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
                     }`}>

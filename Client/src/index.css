@@ -1,80 +1,139 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-mode="dark"] :is(.ui-shell,.chrome,.editing) *));
 
 :root {
-  color-scheme: light;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  text-rendering: optimizeLegibility;
-  font-feature-settings: "cv02" 1, "cv04" 1, "rlig" 1;
+  color-scheme:light;
+  font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  --ui-bg:#f8f8fa;
+  --ui-card:#fff;
+  --ui-soft:#f1f1f5;
+  --ui-line:#e4e4ea;
+  --ui-ink:#18181d;
+  --ui-muted:#676771;
+  --ui-accent:#6840d9;
+  --ui-accent-soft:#eee9ff;
+  --ui-shadow:0 1px 3px #14142508;
+  --ui-shadow-lg:0 10px 32px -16px #18182526;
 }
-
-html {
-  scroll-behavior: smooth;
+:root[data-mode="dark"] {
+  color-scheme:dark;
+  --ui-bg:#0c0c0f;
+  --ui-card:#141417;
+  --ui-soft:#1e1e24;
+  --ui-line:#2b2b32;
+  --ui-ink:#f5f5f7;
+  --ui-muted:#a7a7b3;
+  --ui-accent:#b6a0ff;
+  --ui-accent-soft:#29213f;
+  --ui-shadow:0 1px 3px #0002;
+  --ui-shadow-lg:0 12px 32px -14px #0006;
 }
+body,.ui-shell {min-height:100dvh;background:var(--ui-bg);color:var(--ui-ink)}
+button:enabled,select {cursor:pointer}
+a {text-underline-offset:3px}
+:focus-visible {outline:2px solid var(--ui-accent);outline-offset:3px}
+::selection {background:#9169ff50;color:inherit}
+.custom-scrollbar,.chrome,.desk {scrollbar-width:thin;scrollbar-color:var(--ui-line) transparent}
 
-body {
-  min-height: 100vh;
-  margin: 0;
-  background: #f8fafc;
-  color: #0f172a;
+/* Keep workspace colors out of the rendered project and public pages. */
+:is(.ui-shell,.workspace,.chrome,.studio-dialog) {
+  --color-slate-50:var(--ui-bg);
+  --color-slate-100:var(--ui-soft);
+  --color-slate-200:var(--ui-line);
+  --color-slate-500:var(--ui-muted);
+  --color-slate-900:var(--ui-ink);
+  --color-cyan-50:var(--ui-accent-soft);
+  --color-cyan-500:#7145db;
+  --color-cyan-600:#6032c5;
+  --color-cyan-700:var(--ui-accent);
+  accent-color:#7953e9;
 }
-
-* {
-  box-sizing: border-box;
+[data-mode=dark] :is(.ui-shell,.workspace,.chrome,.studio-dialog) {
+  --color-slate-300:#545461;--color-slate-400:#9898a5;
+  --color-slate-600:#c0c0cb;--color-slate-700:#d4d4dc;--color-slate-800:#ececf1;
+  --color-cyan-100:#30244b;--color-cyan-200:#4b3973;--color-cyan-300:#c4b5fd;
+  --color-blue-50:#1e233d;--color-violet-50:#271f3a;
+  --color-emerald-50:#112e25;--color-emerald-100:#154034;--color-emerald-200:#205343;
+  --color-emerald-700:#70deac;--color-amber-50:#302513;--color-amber-700:#ffd37e;
+  --color-red-50:#30171d;--color-red-100:#401c25;--color-red-200:#612734;--color-red-700:#ffabba;
 }
+:is(.ui-shell,.workspace,.chrome,.studio-dialog) :is(.bg-white,.focus\:bg-white:focus,.hover\:bg-white:hover) {background-color:var(--ui-card)}
+:is(.ui-shell,.workspace,.chrome,.studio-dialog) :is(.text-cyan-600,.hover\:text-cyan-600:hover) {color:var(--ui-accent)}
+[data-mode=dark] :is(.ui-shell,.workspace,.chrome,.studio-dialog) .text-red-600 {color:#ff93a5}
+[data-mode=dark] :is(.ui-shell,.workspace,.chrome,.studio-dialog) .text-emerald-600 {color:#65dbab}
+:is(.ui-shell,.workspace,.chrome,.studio-dialog) select option {background:var(--ui-card);color:var(--ui-ink)}
+:is(.ui-shell,.workspace,.chrome,.studio-dialog) :is(input,textarea)::placeholder {color:var(--ui-muted)}
+.ui-shell :is(.tool,.ui-icon-btn),.public-tools .tool {color:var(--ui-muted)}
+.ui-shell .tool:hover,.ui-shell .ui-icon-btn:hover {background:var(--ui-soft);color:var(--ui-ink)}
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
+@layer components {
+  .ui-card,.ui-btn,.ui-input,.ui-badge,.ui-kbd {border:1px solid var(--ui-line);background:var(--ui-card);border-radius:10px;color:var(--ui-ink)}
+  .ui-card {border-radius:15px;box-shadow:var(--ui-shadow)}
+  .ui-card-hover,.ui-btn,.app-nav {transition:background-color .18s,border-color .18s,color .18s,box-shadow .2s,transform .2s}
+  .ui-card-hover:hover {border-color:color-mix(in srgb,var(--ui-accent) 50%,var(--ui-line));box-shadow:var(--ui-shadow-lg);transform:translateY(-2px)}
+  .ui-btn,.ui-badge {display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:500;white-space:nowrap;min-height:36px;padding:0 14px}
+  .ui-btn:hover,.ui-badge,.ui-kbd {background:var(--ui-soft)}
+  .ui-btn:active {transform:scale(.98)}
+  .ui-btn-primary {background:var(--ui-ink);color:var(--ui-bg);border-color:transparent}
+  .ui-btn-primary:hover {background:color-mix(in srgb,var(--ui-ink) 88%,var(--ui-bg))}
+  [data-mode=dark] .ui-btn-primary {background:#603bbb;color:#fff}
+  [data-mode=dark] .ui-btn-primary:hover {background:#7145d5}
+  .ui-btn-ghost {border-color:transparent;background:transparent}
+  .ui-btn-sm {min-height:30px;padding:0 10px;font-size:12px;border-radius:8px}
+  .ui-icon-btn {width:34px;min-height:34px;padding:0}
+  .ui-input {width:100%;min-height:36px;padding:6px 10px;font-size:13px}
+  .ui-badge {min-height:22px;padding:0 8px;gap:5px;border-radius:99px;font-size:11px;color:var(--ui-muted)}
+  .ui-badge-live {background:#10b98115;border-color:#10b98140;color:#047857}
+  [data-mode=dark] .ui-badge-live {color:#6ee7b7}
+  .ui-kbd {padding:2px 5px;font:11px monospace;border-radius:5px;overflow-wrap:anywhere}
+  .ui-code {font:12px/1.7 monospace;background:#111116;color:#e4e4e7;border:1px solid #292932;border-radius:12px;padding:14px;overflow:auto}
+  .ui-footer-link {color:var(--ui-muted);font-size:13px}
+  .ui-footer-link:hover {color:var(--ui-ink)}
+  .ui-avatar {display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;font-size:12px;font-weight:600;background:linear-gradient(135deg,#845af3,#4946d6);color:white}
 }
+.ui-gradient-text {color:var(--ui-accent);overflow-wrap:anywhere}
+.ui-dots {background-image:radial-gradient(color-mix(in srgb,var(--ui-ink) 13%,transparent) 1px,transparent 1px);background-size:20px 20px;mask-image:linear-gradient(#000,transparent)}
+.ui-orb {position:absolute;filter:blur(65px);pointer-events:none}
+.dash-row,.dash-step {display:flex;align-items:center;gap:10px;padding:14px 18px;transition:background .15s}
+.dash-step {padding:9px 8px;border-radius:9px}
+.dash-step:hover,.dash-row:hover {background:var(--ui-soft)}
+.dash-step-num,.dash-proj-icon {display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--ui-soft);color:var(--ui-muted);font-size:11px}
+.dash-proj-icon {width:36px;height:36px;border-radius:10px;background:var(--ui-accent-soft);color:var(--ui-accent)}
+.hero-window {width:290px;overflow:hidden;border:1px solid var(--ui-line);border-radius:14px;background:var(--ui-card);box-shadow:0 16px 40px -18px #503cb466;transform:rotate(1.2deg);transition:transform .3s}
+.hero-window:hover {transform:none}
+.hero-bar {display:flex;align-items:center;gap:5px;height:30px;padding:0 11px}
+.hero-bar span {height:7px;width:7px;border-radius:50%;background:var(--ui-line)}
+.hero-bar i {margin-left:8px;flex:1;font:10px system-ui;color:var(--ui-muted);background:var(--ui-soft);border-radius:5px;padding:2px 7px}
+.hero-page,.tpl {display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.hero-page {gap:7px;padding:22px 20px;background:linear-gradient(140deg,#ede9fe,#dbeafe);color:#211953}
+.hero-pill {font-size:8px;font-weight:700;letter-spacing:.16em;opacity:.7}
+.hero-page strong {font-size:24px;line-height:1.1;letter-spacing:-.04em}
+.hero-page em {font:11px/1.5 system-ui;opacity:.76;max-width:190px}
+.hero-cta {margin-top:6px;font-size:10px;padding:6px 11px;border-radius:7px;background:#251946;color:white}
+.tpl {height:136px;padding:0 9%;overflow:hidden}
+.tpl strong {font-size:clamp(15px,1.35vw,21px);letter-spacing:-.04em}
+.tpl i,.tpl span {height:3px;width:56%;border-radius:5px;background:currentColor;opacity:.32;margin-top:7px}
+.tpl i+i {width:38%}
+.tpl span {width:30%;height:13px;opacity:1;margin-top:14px}
+.tpl-blank {align-items:center;background:var(--ui-soft);color:var(--ui-accent)}
+.tpl-blank strong {font-size:28px;font-weight:400;display:grid;place-items:center;width:42px;border:1px dashed currentColor;border-radius:10px}
+.tpl-landing {background:#e1daff;color:#251946}
+.tpl-portfolio {background:radial-gradient(circle at 88% 72%,#67c49a 22%,transparent 22.5%),#bdf5d0;color:#142f29}
+.tpl-contact {background:#ffe5c6;color:#733a18}
+.tpl-contact i,.tpl-contact i+i {width:88%;background:#fff;opacity:.85;height:12px}
+[data-mode=dark] :is(.tpl-landing,.hero-page,.layout-card.landing) {background:linear-gradient(145deg,#30284f,#191b33);color:#d4c7ff}
+[data-mode=dark] .hero-cta {background:#453578}
+[data-mode=dark] :is(.tpl-portfolio,.layout-card.portfolio) {background:radial-gradient(circle at 88% 72%,#225746 22%,transparent 22.5%),#142e28;color:#a7eacb}
+[data-mode=dark] :is(.tpl-contact,.layout-card.contact) {background:#36241f;color:#ffc79b}
+[data-mode=dark] .tpl-contact i {background:#62483d}
+@media(max-width:480px){.dash-proj-icon{display:none}.dash-row{gap:6px;padding:12px}.ui-shell main{overflow-wrap:anywhere}}
 
-::selection {
-  background-color: rgba(34, 197, 94, 0.25);
-  color: inherit;
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: #94a3b8;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.2s ease-out;
-}
-
-.native-color-input {
-  cursor: pointer;
-}
-
-.native-color-input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.native-color-input::-webkit-color-swatch {
-  border: none;
-  border-radius: 4px;
+.ui-skeleton {display:block;position:relative;overflow:hidden;border-radius:7px;background:color-mix(in srgb,var(--ui-ink) 7%,var(--ui-card))}
+.ui-skeleton::after {content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(100deg,transparent 15%,color-mix(in srgb,var(--ui-ink) 7%,transparent),transparent 85%);animation:shimmer 1.6s ease-in-out infinite}
+@keyframes shimmer {to{transform:translateX(100%)}}
+.ui-enter,.animate-fadeIn {animation:enter .22s ease-out}
+@keyframes enter {from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){
+  :is(.ui-shell,.workspace,.studio) :not(.artboard *),.ui-skeleton::after {animation:none!important;transition:none!important}
 }

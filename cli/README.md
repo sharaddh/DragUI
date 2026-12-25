@@ -3,13 +3,24 @@
 Developer tool for authenticating with DropUI, pulling your visual projects
 down as code, and working with the component registry.
 
-## Setup
+## Install
+
+From npm (once published):
+
+```bash
+npm install -g dropui-cli
+dropui --help
+```
+
+From this repository:
 
 ```bash
 cd cli
 npm install
 npm link          # makes `dropui` available globally
 ```
+
+Requires Node.js 22.13 or newer.
 
 ## Commands
 
@@ -39,7 +50,7 @@ npm link          # makes `dropui` available globally
 | `dropui list` | List locally installed components |
 | `dropui update <component>` | Update an installed component to the latest version |
 | `dropui remove <component>` | Uninstall a component |
-| `dropui publish` | Publish a directory of `.jsx` files to the registry (admin) |
+| `dropui publish [dir]` | Publish a directory of `.jsx` files to the registry (admin) |
 | `dropui sync` | Fetch the registry index and show its size |
 | `dropui validate` | Check that required project files exist |
 | `dropui doctor` | Run environment and connection diagnostics |
@@ -60,9 +71,21 @@ DROPUI_API_URL=https://api.example.com/api
 DROPUI_CLIENT_URL=https://app.example.com
 ```
 
+`DROPUI_AUTH_FILE` can be set to use a different credentials file.
+
 ## Development
 
 ```bash
 npm run check     # node --check every source file (recursive)
 node bin/dropui.js --help
+```
+
+## Publishing
+
+`prepublishOnly` runs the syntax check before every publish.
+
+```bash
+npm login
+npm publish --dry-run
+npm publish
 ```

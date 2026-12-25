@@ -1,276 +1,143 @@
 import express from "express";
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import User from "../models/User.js";
+import passport from "../config/Passport.js";
+
 import authMiddleware from "../middleware/auth.middleware.js";
 import { authLimiter } from "../middleware/rateLimiter.js";
-import passport from "../config/Passport.js";
+import * as authController from "../controllers/authController.js";
 
 const router = express.Router();
 
-const TOKEN_TTL = "7d";
+const clientUrl = () =>
+  (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "");
 
-// Allowed post-OAuth redirect targets (prevents open-redirect token theft)
-const allowedOrigins = [
-  process.env.CLIENT_URL,
-  process.env.ADMIN_URL,
-  "http://localhost:5173",
-].filter(Boolean);
-
-function safeClientRedirect(candidate) {
-  try {
-    const url = new URL(candidate);
-    // Loopback targets are CLI login callbacks - token goes to the
-    // user's own machine, so they are safe to allow on any port.
-    // The local callback server is plain http by definition.
-    const isLoopbackHttp =
-      url.protocol === "http:" &&
-      (url.hostname === "localhost" || url.hostname === "127.0.0.1");
-    if (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      (allowedOrigins.includes(url.origin) || isLoopbackHttp)
-    ) {
-      return url.toString();
-    }
-  } catch {
-    // fall through
-  }
-  const base = process.env.CLIENT_URL || "http://localhost:5173";
-  return `${base}/auth-success`;
-}
-
-function signUserToken(user) {
-  return jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
-    expiresIn: TOKEN_TTL,
-  });
-}
-
-// ================= EMAIL LOGIN =================
-router.post("/login", authLimiter, async (req, res) => {
-  try {
-    const email =
-      typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
-    const { password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ message: "Email and password are required" });
-    }
-
-    const user = await User.findOne({ email });
-
-    // Unknown emails get the same generic error - no auto-registration,
-    // no account enumeration
-    if (!user || !user.password) {
-      const socialOnly = user && !user.password;
-      if (socialOnly) {
-        return res.status(400).json({
-          message: "This email is linked to a social account. Sign in with Google or GitHub.",
-        });
-      }
-      return res.status(400).json({ message: "Invalid email or password" });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: "Invalid email or password" });
-
-    const token = signUserToken(user);
-
-    res.json({
-      token,
-      user: { _id: user._id, email: user.email, username: user.username },
-    });
-  } catch (err) {
-    res.status(400).json({ message: err.message });
-  }
-});
-
-// ================= EMAIL REGISTER =================
-router.post("/register", authLimiter, async (req, res) => {
-  try {
-    const { email, password, username } = req.body;
-
-    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-    if (!normalizedEmail || !password) {
-      return res.status(400).json({ message: "Email and password are required" });
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) {
-      return res.status(400).json({ message: "Please enter a valid email address" });
-    }
-
-    if (typeof password !== "string" || password.length < 6) {
-      return res.status(400).json({ message: "Password must be at least 6 characters" });
-    }
-
-    const trimmedUsername = typeof username === "string" ? username.trim() : "";
-    if (trimmedUsername && (trimmedUsername.length < 2 || trimmedUsername.length > 50)) {
-      return res.status(400).json({ message: "Username must be between 2 and 50 characters" });
-    }
-
-    const existing = await User.findOne({ email: normalizedEmail });
-    if (existing) {
-      return res.status(400).json({ message: "An account with this email already exists. Please sign in." });
-    }
-
-    const data = { email: normalizedEmail, password, provider: "local" };
-    if (trimmedUsername) data.username = trimmedUsername;
-
+// Only redirect back to origins we own. Prevents open redirects.
+const allowedOrigins = () => {
+  const origins = new Set();
+  for (const value of [
+    process.env.CLIENT_URL,
+    process.env.ADMIN_URL,
+    ...(process.env.OAUTH_ALLOWED_ORIGINS || "").split(","),
+  ]) {
+    if (!value) continue;
     try {
-      const user = await User.create(data);
-
-      const token = signUserToken(user);
-
-      res.status(201).json({
-        token,
-        user: { _id: user._id, email: user.email, username: user.username },
-      });
-    } catch (err) {
-      if (err.code === 11000) {
-        return res.status(400).json({
-          message: "An account with this email already exists. Please sign in.",
-        });
-      }
-      throw err;
+      origins.add(new URL(value.trim()).origin);
+    } catch {
+      // ignore malformed configured URLs
     }
-  } catch (err) {
-    res.status(400).json({ message: err.message });
   }
-});
+  if (origins.size === 0) origins.add("http://localhost:5173");
+  return origins;
+};
 
+const isLoopbackRedirect = (url) =>
+  url.protocol === "http:" &&
+  ["127.0.0.1", "localhost", "[::1]", "::1"].includes(url.hostname);
 
-// ================= GOOGLE =================
-router.get("/user/google", passport.authenticate("google", {
-  scope: ["profile", "email"],
-}));
-
-router.get(
-  "/user/google/callback",
-  passport.authenticate("google", { session: false }),
-  (req, res) => {
-    const token = signUserToken(req.user);
-
-    res.redirect(`${process.env.CLIENT_URL || "http://localhost:5173"}/auth-success?token=${token}`);
+const safeRedirect = (target) => {
+  if (!target || typeof target !== "string") return null;
+  try {
+    const url = new URL(target);
+    if (!allowedOrigins().has(url.origin) && !isLoopbackRedirect(url)) return null;
+    return url;
+  } catch {
+    return null;
   }
-);
+};
 
-router.get(
-  "/google",
+const issueOAuthToken = (user) => {
+  if (!user?._id) return null;
+  return jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
+    expiresIn: "7d",
+  });
+};
+
+const finishOAuth = (req, res) => {
+  const token = issueOAuthToken(req.user);
+  if (!token) {
+    return res.redirect(`${clientUrl()}/login?error=oauth_failed`);
+  }
+  const target =
+    safeRedirect(req.session?.oauthRedirect) ||
+    safeRedirect(req.query.state) ||
+    new URL("/auth-success", clientUrl());
+  if (target.pathname !== "/auth-success") {
+    target.pathname = "/auth-success";
+  }
+  target.searchParams.set("token", token);
+  delete req.session?.oauthRedirect;
+  res.redirect(target.toString());
+};
+
+import { oauthProviders } from "../config/Passport.js";
+
+const requireProvider = (provider) => (req, res, next) => {
+  if (!oauthProviders[provider]) {
+    return res.status(503).json({
+      success: false,
+      message: `${provider} OAuth is not configured on this server`,
+    });
+  }
+  next();
+};
+
+const startOAuth = (provider, scope) => [
+  requireProvider(provider),
   (req, res, next) => {
-    req.session.redirect = req.query.redirect;
+    const redirect = safeRedirect(req.query.redirect);
+    if (redirect && req.session) {
+      req.session.oauthRedirect = redirect.toString();
+    }
     next();
   },
-  passport.authenticate("google", { scope: ["profile", "email"] })
+  passport.authenticate(provider, { scope, session: false }),
+];
+
+// ---------- Email auth ----------
+router.post("/register", authLimiter, authController.register);
+router.post("/login", authLimiter, authController.login);
+
+// ---------- Account ----------
+router.get("/profile", authMiddleware, authController.getProfile);
+router.put("/profile", authMiddleware, authController.updateProfile);
+router.post("/change-password", authMiddleware, authController.changePassword);
+
+// ---------- Notifications ----------
+router.get("/notifications", authMiddleware, authController.getNotifications);
+router.patch(
+  "/notifications/mark-all-read",
+  authMiddleware,
+  authController.markAllNotificationsRead
 );
+router.post(
+  "/notifications/mark-all-read",
+  authMiddleware,
+  authController.markAllNotificationsRead
+);
+
+// ---------- Google ----------
+router.get("/google", ...startOAuth("google", ["profile", "email"]));
+router.get("/user/google", ...startOAuth("google", ["profile", "email"]));
 router.get(
   "/google/callback",
+  requireProvider("google"),
   passport.authenticate("google", { session: false }),
-  (req, res) => {
-    const token = signUserToken(req.user);
-
-    const redirect = safeClientRedirect(req.query.redirect || req.session?.redirect);
-    res.redirect(`${redirect}${redirect.includes("?") ? "&" : "?"}token=${token}`);
-  }
+  finishOAuth
 );
-
-// ================= GITHUB =================
 router.get(
-  "/github",
-  (req, res, next) => {
-    req.session.redirect = req.query.redirect;
-    next();
-  },
-  passport.authenticate("github", { scope: ["user:email"] })
+  "/user/google/callback",
+  requireProvider("google"),
+  passport.authenticate("google", { session: false }),
+  finishOAuth
 );
 
+// ---------- GitHub ----------
+router.get("/github", ...startOAuth("github", ["user:email"]));
 router.get(
   "/github/callback",
+  requireProvider("github"),
   passport.authenticate("github", { session: false }),
-  (req, res) => {
-    const token = signUserToken(req.user);
-
-    const redirect = safeClientRedirect(req.query.redirect || req.session?.redirect);
-    res.redirect(`${redirect}${redirect.includes("?") ? "&" : "?"}token=${token}`);
-  }
+  finishOAuth
 );
-
-// ================= PROFILE =================
-router.get("/profile", authMiddleware, async (req, res) => {
-  try {
-    const user = await User.findById(req.userId).select("-password");
-    if (!user) {
-      return res.status(404).json({ success: false, message: "User not found" });
-    }
-    res.json({ user });
-  } catch (err) {
-    res.status(500).json({ success: false, message: "Failed to load the profile" });
-  }
-});
-
-// ================= UPDATE PROFILE =================
-router.put("/profile", authMiddleware, async (req, res) => {
-  try {
-    const { username, avatar } = req.body;
-    const update = {};
-    if (username !== undefined) {
-      const trimmedUsername = typeof username === "string" ? username.trim() : "";
-      if (!trimmedUsername) {
-        return res.status(400).json({ success: false, message: "Display name cannot be empty" });
-      }
-      if (trimmedUsername.length > 50) {
-        return res.status(400).json({ success: false, message: "Display name must be 50 characters or fewer" });
-      }
-      update.username = trimmedUsername;
-    }
-    if (avatar !== undefined) update.avatar = avatar;
-    try {
-      const user = await User.findByIdAndUpdate(req.userId, update, { new: true }).select("-password");
-      res.json({ success: true, user });
-    } catch (err) {
-      if (err.code === 11000) {
-        return res.status(400).json({ success: false, message: "That display name is already in use" });
-      }
-      throw err;
-    }
-  } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
-  }
-});
-
-// ================= CHANGE PASSWORD =================
-router.post("/change-password", authMiddleware, async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || typeof currentPassword !== "string") {
-      return res.status(400).json({ success: false, message: "Current password is required" });
-    }
-    if (!newPassword || newPassword.length < 6) {
-      return res.status(400).json({ success: false, message: "New password must be at least 6 characters" });
-    }
-    if (currentPassword === newPassword) {
-      return res.status(400).json({ success: false, message: "New password must be different from the current password" });
-    }
-    const user = await User.findById(req.userId);
-    if (!user.password) {
-      return res.status(400).json({ success: false, message: "OAuth users cannot change password here" });
-    }
-    const isMatch = await bcrypt.compare(currentPassword, user.password);
-    if (!isMatch) return res.status(400).json({ success: false, message: "Current password is incorrect" });
-    user.password = newPassword;
-    await user.save();
-    res.json({ success: true, message: "Password updated successfully" });
-  } catch (err) {
-    res.status(400).json({ success: false, message: "Failed to change password" });
-  }
-});
-
-// ================= NOTIFICATIONS (stub) =================
-router.get("/notifications", authMiddleware, async (req, res) => {
-  res.json({ success: true, notifications: [] });
-});
-
-router.patch("/notifications/mark-all-read", authMiddleware, async (req, res) => {
-  res.json({ success: true });
-});
 
 export default router;

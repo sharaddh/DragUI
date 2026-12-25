@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Search, Plus, PackageOpen } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import toast from "react-hot-toast";
+import { Search, Plus, PackageOpen, AlertCircle } from "lucide-react";
 import ComponentCard from "../components/ComponentCard";
 import {
   getComponents,
@@ -10,9 +11,16 @@ import {
 } from "../api/componentApi";
 
 export default function Components() {
+  const [searchParams] = useSearchParams();
   const [components, setComponents] = useState([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(searchParams.get("q") || "");
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    const q = searchParams.get("q");
+    if (q !== null) setSearch(q);
+  }, [searchParams]);
 
   useEffect(() => {
     load();
@@ -20,36 +28,55 @@ export default function Components() {
 
   const load = async () => {
     setIsLoading(true);
+    setLoadError("");
     try {
       const data = await getComponents();
       setComponents(data.components || []);
     } catch (error) {
       console.error("Failed to load components:", error);
+      setLoadError(error?.response?.data?.message || "Failed to load components");
     } finally {
       setIsLoading(false);
     }
   };
 
   const publish = async (id) => {
-    await publishComponent(id);
-    load();
+    try {
+      await publishComponent(id);
+      toast.success("Component published");
+      load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Could not publish component");
+    }
   };
 
   const archive = async (id) => {
-    await archiveComponent(id);
-    load();
+    try {
+      await archiveComponent(id);
+      toast.success("Component archived");
+      load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Could not archive component");
+    }
   };
 
   const remove = async (id) => {
     if (!window.confirm("Are you sure you want to delete this component?")) {
       return;
     }
-    await deleteComponent(id);
-    load();
+    try {
+      await deleteComponent(id);
+      toast.success("Component deleted");
+      load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Could not delete component");
+    }
   };
 
   const filtered = components.filter((component) =>
-    component.name.toLowerCase().includes(search.toLowerCase())
+    [component.name, component.label, component.category]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
@@ -88,6 +115,22 @@ export default function Components() {
           className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.05] text-white placeholder-white/30 focus:outline-none focus:bg-white/[0.04] focus:border-purple-500/40 focus:ring-1 focus:ring-purple-500/40 transition-all duration-300"
         />
       </div>
+
+      {loadError && !isLoading && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4" />
+            {loadError}
+          </span>
+          <button
+            type="button"
+            onClick={load}
+            className="rounded-lg border border-red-400/20 px-3 py-1 text-xs font-medium hover:bg-red-500/10"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* --- Components Grid --- */}
       {isLoading ? (

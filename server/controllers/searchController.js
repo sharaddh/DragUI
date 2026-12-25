@@ -1,59 +1,20 @@
-import Component from "../models/Component.js";
-import searchComponents from '../services/searchService.js';
+import searchComponents from "../services/searchService.js";
 
-export const search =
-async (
-  req,
-  res,
-  queryParam
-) => {
+export async function search(req, res, next) {
+  const { type, category, q } = req.query;
+  const query = req.params.query ?? q;
 
-  try {
-
-    const {
-      q,
-      type,
-      category,
-    } = req.query;
-
-    const searchReq =
-      queryParam ?? q;
-
-    if (!searchReq) {
-      return res.status(400).json({
-        success: false,
-        message: "q query parameter is required",
-      });
-    }
-
-    // Only search published public components; service signature is (components, query)
-    const filters = { status: "published", visibility: "public" };
-    if (type) filters.type = type;
-    if (category) filters.category = category;
-
-    const dataset =
-      await Component.find(filters).lean();
-
-    const results =
-      searchComponents(
-        dataset,
-        searchReq
-      );
-
-    res.json({
-      success: true,
-      count: results.length,
-      results,
-    });
-
-  } catch (error) {
-
-    res.status(500).json({
+  if (typeof query !== "string" || !query.trim()) {
+    return res.status(400).json({
       success: false,
-      message:
-        error.message,
+      message: "q query parameter is required",
     });
-
   }
 
-};
+  try {
+    const results = await searchComponents(query, { type, category });
+    res.json({ success: true, count: results.length, results });
+  } catch (error) {
+    next(error);
+  }
+}

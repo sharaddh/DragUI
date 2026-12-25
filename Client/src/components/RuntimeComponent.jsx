@@ -28,7 +28,7 @@ function prepareCode(code = "") {
   } else if (arrowMatch) {
     src = src.replace(/export\s+default\s+/, `const ${ref} = `);
   } else if (bareMatch) {
-    src += `\nconst ${ref} = ${bareMatch[1]};`;
+    src = src.replace(bareMatch[0], `const ${ref} = ${bareMatch[1]};\n`);
   } else {
     return { code: "", ref: "" };
   }
@@ -44,7 +44,7 @@ export default function RuntimeComponent({ code, props }) {
     if (!code) return "";
     const { code: clean, ref } = prepareCode(code);
     if (!ref) return "";
-    return `${clean}\nrender(<${ref} {...__props__} />);`;
+    return `(() => {\n${clean}\nrender(<${ref} {...__props__} />);\n})();`;
   }, [code]);
 
   // Keyed by serialized props so a new object identity with the same

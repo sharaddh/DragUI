@@ -1,96 +1,99 @@
-import { saveProject } from "../api/projects";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Globe, Inbox, X, Save } from "lucide-react";
 import { useBuilderStore } from "../store/useBuilderStore";
-import { useState, useEffect, useCallback } from "react";
-import { Save, Check } from "lucide-react";
+import { saveProject, updateProject } from "../api/projects";
+import API from "../api";
+import { copyText } from "../utils/clipboard";
 
-export default function SaveButton({ projectName }) {
-  const tree = useBuilderStore((s) => s.tree);
-  const projectId = useBuilderStore((s) => s.projectId);
-  const setTriggerSave = useBuilderStore((s) => s.setTriggerSave);
-  const setProjectId = useBuilderStore((s) => s.setProjectId);
-  const setProjectName = useBuilderStore((s) => s.setProjectName);
-  const markSaved = useBuilderStore((s) => s.markSaved);
-  const [isPublic, setIsPublic] = useState(false);
-  const [state, setState] = useState("idle");
-  const [errorMessage, setErrorMessage] = useState("");
-
-  const trimmedName = (projectName || "").trim();
-  const nameTooLong = trimmedName.length > 100;
-  const nameInvalid = trimmedName.length === 0 || nameTooLong;
-  const canSave = !nameInvalid && state !== "saving";
-
-  const save = useCallback(async () => {
-    if (!trimmedName || nameTooLong) {
-      setErrorMessage("Enter a project name up to 100 characters");
-      setState("error");
-      setTimeout(() => setState("idle"), 3000);
-      return;
-    }
-
-    try {
-      setState("saving");
-      const res = await saveProject({
-        projectId,
-        name: trimmedName,
-        design: tree,
-        isPublic,
-        isPublished: isPublic,
-      });
-      const saved = res.data?.project;
-      if (saved?.projectId) setProjectId(saved.projectId);
-      if (saved?.name) setProjectName(saved.name);
-      markSaved();
-      setErrorMessage("");
-      setState("saved");
-      setTimeout(() => setState("idle"), 2500);
-    } catch (error) {
-      setErrorMessage(error.response?.data?.message || "Failed to save the project");
-      setState("error");
-      setTimeout(() => setState("idle"), 4000);
-    }
-  }, [projectId, tree, isPublic, setProjectId, setProjectName, markSaved, trimmedName, nameTooLong]);
-
-  // Register save for keyboard shortcut (Ctrl+S)
+export default function SaveButton({ onSaved, dirty }) {
+  const { currentProjectId: id, projectName, tree, isPublic, isMarketplace, setProjectMeta } = useBuilderStore();
+  const [, setParams] = useSearchParams();
+  const dialog = useRef(null);
+  const [panel, setPanel] = useState("");
+  const [listed, setListed] = useState(isMarketplace);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [messages, setMessages] = useState(null);
+  const url = `${location.origin}/p/${id}`;
+  function open(name) {
+    setListed(isMarketplace);
+    setNotice("");
+    setPanel(name);
+    dialog.current.showModal();
+  }
   useEffect(() => {
-    setTriggerSave(() => save);
-    return () => setTriggerSave(null);
-  }, [save, setTriggerSave]);
-
-  return (
-    <div className="flex items-center gap-2.5">
-      <label className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 select-none" title="Make this project public">
-        <input
-          type="checkbox"
-          checked={isPublic}
-          onChange={(e) => setIsPublic(e.target.checked)}
-          className="h-3.5 w-3.5 accent-emerald-500"
-        />
-        Public
-      </label>
-      <button
-        type="button"
-        onClick={save}
-        disabled={!canSave}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-600 disabled:opacity-60"
-      >
-        {state === "saving" ? (
-          <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-        ) : state === "saved" ? (
-          <Check className="h-3.5 w-3.5" />
-        ) : (
-          <Save className="h-3.5 w-3.5" />
-        )}
-        {state === "saved" ? "Saved" : state === "saving" ? "Saving..." : "Save"}
-      </button>
-      {nameTooLong || !trimmedName ? (
-        <span className="max-w-[220px] truncate text-xs font-medium text-red-500" title={errorMessage}>
-          Name must be ≤ 100 chars
-        </span>
-      ) : state === "error" ? (
-        <span className="max-w-[220px] truncate text-xs font-medium text-red-500" title={errorMessage}>
-          {errorMessage}
-        </span>
-      ) : null}
-    </div>
-  );
+    if (panel !== "Inbox" || !id) return;
+    let active = true;
+    setMessages(null);
+    API.get(`/projects/${id}/submissions`).then(({ data }) => {
+      if (active) setMessages(data.submissions);
+    }).catch(() => { if (active) setNotice("Could not load messages. Reopen the inbox to retry."); });
+    return () => { active = false; };
+  }, [panel, id]);
+  async function save(publish = isPublic, marketplace = isMarketplace) {
+    if (saving) return;
+    const name = projectName.trim();
+    if (!name) return setNotice("Enter a project name first.");
+    if (publish && !tree.children?.length) return setNotice("Add an element before publishing.");
+    setSaving(true);
+    setNotice("");
+    try {
+      const body = { name, design: tree, isPublic: publish, isMarketplace: publish && marketplace };
+      const { data } = id ? await updateProject(id, body) : await saveProject(body);
+      const projectId = data.project.projectId;
+      setProjectMeta({ projectId, isPublic: publish, isMarketplace: body.isMarketplace });
+      onSaved(tree, projectName, projectId);
+      if (!id) setParams({ project: projectId }, { replace: true });
+      setNotice(publish ? "Published" : "Saved privately");
+    } catch (err) {
+      setNotice(err.response?.data?.message || "Unable to save. Please retry.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  useEffect(() => {
+    const shortcut = e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!panel) save();
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
+  return <>
+    <button className="tool" title="Inbox" aria-label="Inbox" onClick={() => open("Inbox")}><Inbox size={17}/></button>
+    <button className="tool" title={isPublic ? "Save and update live page" : "Save project"} disabled={saving} onClick={() => save()}>
+      <Save size={16}/><span className="wide">{saving ? "Saving…" : isPublic ? "Update live" : "Save"}</span>
+    </button>
+    <button className="tool primary" disabled={saving} onClick={() => open("Publish")}><Globe size={16}/>{isPublic ? "Share" : "Publish"}</button>
+    {!panel && notice && <button role="status" className="studio-notice" onClick={() => setNotice("")}>{dirty && notice === "Published" ? "Unpublished changes" : dirty && notice === "Saved privately" ? "Unsaved changes" : notice} ×</button>}
+    <dialog ref={dialog} onClose={() => { setNotice(""); setPanel(""); }} className="studio-dialog">
+      <div className="flex items-center justify-between"><strong>{panel === "Inbox" ? "Form inbox" : "Publish page"}</strong>
+        <button className="tool" aria-label="Close" onClick={() => dialog.current.close()}><X size={17}/></button>
+      </div>
+      {panel === "Publish" && <>
+        <p className="hint">Anyone with the link can view this design and its source. Saving a public page updates it immediately.</p>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={listed} onChange={e => setListed(e.target.checked)}/> List in marketplace</label>
+        {isPublic && <div className="flex items-center gap-2">
+          <a href={url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 break-all underline">{url}</a>
+          <button className="tool" onClick={async () => setNotice(await copyText(url) ? "Link copied" : "Select the link to copy it.")}>Copy link</button>
+        </div>}
+        <div className="flex flex-wrap gap-2">
+          <button className="tool primary" disabled={saving} onClick={() => save(true, listed)}>{isPublic ? "Update page" : "Publish now"}</button>
+          {isPublic && <button className="tool" disabled={saving} onClick={() => save(false, false)}>Make private</button>}
+        </div>
+      </>}
+      {panel === "Inbox" && <>
+        <p className="hint">Add a Contact form and publish your page to receive messages here. Only you can see the latest 100 submissions.</p>
+        {!id || messages?.length === 0 ? "No messages yet." : !messages && !notice ? "Loading…" : messages?.map(m =>
+          <article key={m._id} className="border-t border-slate-200 pt-3 break-words">
+            <strong>{m.email}</strong><p className="hint">{new Date(m.createdAt).toLocaleString()}</p>
+            <p className="whitespace-pre-wrap">{m.message}</p>
+          </article>)}
+      </>}
+      {notice && <p role="status">{notice}</p>}
+    </dialog>
+  </>;
 }

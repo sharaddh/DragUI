@@ -1,56 +1,120 @@
-import { Save, Upload, Rocket, Lock, Unlock, Edit2 } from "lucide-react";
-import PropTypes from "prop-types";
+import {
+  Save,
+  Upload,
+  Rocket,
+  Lock,
+  Unlock,
+  Edit2,
+  ArrowLeft,
+  Loader2,
+} from "lucide-react";
 
-export default function ComponentToolbar({ onSave, onVersion, onLock, isLocked, onPublish, componentName, onNameChange }) {
+export default function ComponentToolbar({
+  onSave,
+  onVersion,
+  onLock,
+  onPublish,
+  onBack,
+  isLocked = false,
+  isSaving = false,
+  isPublishing = false,
+  componentName = "",
+  onNameChange = () => {},
+  status = "draft",
+}) {
+  const published = status === "published";
+
   return (
-    <div className="h-14 flex items-center justify-between px-4 font-sans border-b border-white/[0.05] bg-[#0a0a0c] shrink-0">
-      
-      <div className="flex items-center gap-2 group">
-        <div className="w-6 h-6 rounded-md bg-purple-600 flex items-center justify-center mr-2 shrink-0">
-          <div className="w-2 h-2 bg-white rounded-full" />
+    <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.05] bg-[#0a0a0c] px-4 py-2 font-sans">
+      <div className="flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-lg border border-white/[0.05] bg-white/[0.02] p-2 text-white/50 transition hover:bg-white/[0.06] hover:text-white"
+          title="Back to components"
+          aria-label="Back to components"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+
+        <div className="mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-purple-600">
+          <div className="h-2 w-2 rounded-full bg-white" />
         </div>
-        <input 
-          value={componentName}
-          onChange={(e) => onNameChange(e.target.value.replace(/[^a-zA-Z0-9-]/g, ''))}
-          placeholder="ComponentName"
-          className="bg-transparent text-white font-semibold text-sm focus:outline-none focus:ring-1 focus:ring-purple-500/50 rounded px-1.5 py-0.5 w-48 transition-all hover:bg-white/[0.05]"
-        />
-        <Edit2 className="w-3.5 h-3.5 text-white/30 opacity-0 group-hover:opacity-100 transition-opacity" />
+
+        <div className="group flex min-w-0 items-center gap-1">
+          <input
+            value={componentName}
+            onChange={(e) => onNameChange(e.target.value.replace(/[^a-zA-Z0-9-]/g, ""))}
+            placeholder="ComponentName"
+            className="w-36 truncate rounded px-1.5 py-0.5 text-sm font-semibold text-white transition-all hover:bg-white/[0.05] focus:outline-none focus:ring-1 focus:ring-purple-500/50 sm:w-48"
+          />
+          <Edit2 className="h-3.5 w-3.5 shrink-0 text-white/30 opacity-0 transition-opacity group-hover:opacity-100" />
+        </div>
+
+        <span
+          className={`hidden rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider sm:inline-flex ${
+            published
+              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+              : "border-white/[0.08] bg-white/[0.03] text-white/45"
+          }`}
+        >
+          {status || "draft"}
+        </span>
       </div>
 
-      <div className="flex items-center gap-3">
-        <button onClick={onLock} className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-white/[0.02] text-white/50 border border-white/[0.05] hover:text-white hover:bg-white/[0.05]">
-          {isLocked ? <Lock className="w-4 h-4 text-yellow-500" /> : <Unlock className="w-4 h-4" />}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onLock}
+          className="flex items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-1.5 text-sm font-medium text-white/50 transition hover:bg-white/[0.05] hover:text-white"
+        >
+          {isLocked ? (
+            <Lock className="h-4 w-4 text-yellow-500" />
+          ) : (
+            <Unlock className="h-4 w-4" />
+          )}
           {isLocked ? "Locked" : "Unlocked"}
         </button>
 
-        <div className="w-px h-6 bg-white/[0.1] mx-1" />
+        <div className="mx-1 hidden h-6 w-px bg-white/[0.1] sm:block" />
 
-        <button onClick={onVersion} className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-white/[0.02] border border-white/[0.05] text-white/70 hover:text-white hover:bg-white/[0.05]">
-          <Upload className="w-4 h-4" />
+        <button
+          type="button"
+          onClick={onVersion}
+          className="flex items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-1.5 text-sm font-medium text-white/70 transition hover:bg-white/[0.05] hover:text-white"
+        >
+          <Upload className="h-4 w-4" />
           Version
         </button>
 
-        <button onClick={onSave} className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20">
-          <Save className="w-4 h-4" />
-          Save
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={isSaving}
+          className="flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-sm font-medium text-blue-400 transition hover:bg-blue-500/20 disabled:opacity-50"
+        >
+          {isSaving ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Save className="h-4 w-4" />
+          )}
+          {isSaving ? "Saving..." : "Save"}
         </button>
 
-        <button onClick={onPublish} className="flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-medium bg-emerald-500 text-black hover:bg-emerald-400">
-          <Rocket className="w-4 h-4" />
-          Publish
+        <button
+          type="button"
+          onClick={onPublish}
+          disabled={published || isPublishing}
+          className="flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-1.5 text-sm font-medium text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isPublishing ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Rocket className="h-4 w-4" />
+          )}
+          {published ? "Published" : isPublishing ? "Publishing..." : "Publish"}
         </button>
       </div>
     </div>
   );
 }
-
-ComponentToolbar.propTypes = {
-  onSave: PropTypes.func.isRequired,
-  onVersion: PropTypes.func.isRequired,
-  onLock: PropTypes.func.isRequired,
-  isLocked: PropTypes.bool,
-  onPublish: PropTypes.func.isRequired,
-  componentName: PropTypes.string,
-  onNameChange: PropTypes.func.isRequired,
-};

@@ -1,164 +1,122 @@
 import Project from "../models/Project.js";
-import crypto from "crypto";
-import mongoose from "mongoose";
+
+const escapeRegex = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const normalizeProject = (payload, userId) => {
+  const data = {
+    name:
+      typeof payload.name === "string"
+        ? payload.name.trim()
+        : payload.name,
+    description:
+      typeof payload.description === "string"
+        ? payload.description.trim()
+        : payload.description,
+    type: payload.type,
+  };
+
+  for (const key of Object.keys(data)) {
+    if (data[key] === undefined) delete data[key];
+  }
+
+  if (typeof payload.isPublic === "boolean") {
+    data.isPublic = payload.isPublic;
+    data.visibility = payload.isPublic ? "public" : "private";
+  } else if (payload.visibility === "public" || payload.visibility === "private") {
+    data.visibility = payload.visibility;
+    data.isPublic = payload.visibility === "public";
+  }
+
+  if (payload.design !== undefined) data.design = payload.design;
+  if (payload.frontend !== undefined) data.frontend = payload.frontend;
+  if (payload.backend !== undefined) data.backend = payload.backend;
+  if (payload.isMarketplace !== undefined) data.isMarketplace = !!payload.isMarketplace;
+  if (payload.thumbnail !== undefined) data.thumbnail = payload.thumbnail;
+  if (payload.tags !== undefined && Array.isArray(payload.tags)) data.tags = payload.tags;
+  if (data.isPublic !== undefined) {
+    data.status = data.isPublic ? "published" : "draft";
+    data.isPublished = data.isPublic;
+    data.publishedAt = data.isPublic ? new Date() : null;
+    if (!data.isPublic) data.isMarketplace = false;
+  }
+  if (payload.version !== undefined) data.version = payload.version;
+  if (payload.workspace !== undefined) data.workspace = payload.workspace;
+
+  if (userId) data.owner = userId;
+  return data;
+};
 
 export const createProject = async (payload, userId) => {
-  const cleaned = sanitizeProjectInput(payload);
-  const project = await Project.create({
-    name: cleaned.name,
-    description: cleaned.description,
-    type: cleaned.type,
-    tags: cleaned.tags,
-    visibility: cleaned.visibility || (cleaned.isPublic ? "public" : "private"),
-    owner: userId,
-    projectId: crypto.randomBytes(4).toString("hex"),
-  });
-  return project;
-};
-
-const MAX_NAME_LENGTH = 100;
-const MAX_DESCRIPTION_LENGTH = 2000;
-const MAX_TAGS = 50;
-
-const sanitizeProjectInput = (payload) => {
-  const name = typeof payload.name === "string" ? payload.name.trim() : "";
-  if (!name) throw new Error("Project name is required");
-  if (name.length > MAX_NAME_LENGTH) {
-    throw new Error(`Project name must be at most ${MAX_NAME_LENGTH} characters`);
+  const data = normalizeProject(payload || {}, userId);
+  if (!data.name) {
+    const error = new Error("Project name is required");
+    error.statusCode = 400;
+    throw error;
   }
-
-  let description = payload.description;
-  if (typeof description === "string") {
-    description = description.trim();
-    if (description.length > MAX_DESCRIPTION_LENGTH) {
-      throw new Error(`Project description must be at most ${MAX_DESCRIPTION_LENGTH} characters`);
-    }
-  }
-
-  const tags = Array.isArray(payload.tags)
-    ? payload.tags.slice(0, MAX_TAGS).map((t) => String(t).slice(0, 50))
-    : (payload.tags || []);
-
-  return { ...payload, name, description, tags };
-};
-
-const canRead = (project, userId) => {
-  if (!project) return false;
-  if (!project.owner) return project.visibility === "public";
-  const ownerId = project.owner._id ? String(project.owner._id) : String(project.owner);
-  if (userId && ownerId === String(userId)) return true;
-  return project.visibility === "public";
-};
-
-// Resolve by short projectId first, then by Mongo _id - always access-checked
-const resolveProject = async (projectId) => {
-  let project = await Project.findOne({ projectId });
-  if (!project && mongoose.isValidObjectId(projectId)) {
-    project = await Project.findById(projectId);
-  }
-  return project;
-};
-
-export const getProject = async (projectId, userId = null) => {
-  const project = await resolveProject(projectId);
-  if (!canRead(project, userId)) return null;
-  return project;
+  return Project.create(data);
 };
 
 export const listProjects = async (userId) => {
-  return Project.find({ owner: userId }).sort({ updatedAt: -1, createdAt: -1 });
+  return Project.find({ owner: userId }).sort({ updatedAt: -1 });
 };
 
-export const saveProject = async (userId, { name, design, isPublic, isPublished, description, type, tags, visibility, projectId }) => {
-  const cleaned = sanitizeProjectInput({ name, design, isPublic, isPublished, description, type, tags, visibility });
-  name = cleaned.name;
-  description = cleaned.description;
-  tags = cleaned.tags;
-  // Prefer an explicit id so we update the exact project the user opened
-  // rather than whichever first project shares the same name.
-  let project = projectId
-    ? await (async () => {
-        let p = await Project.findOne({ owner: userId, projectId });
-        if (!p && mongoose.isValidObjectId(projectId)) {
-          p = await Project.findOne({ _id: projectId, owner: userId });
-        }
-        return p;
-      })()
-    : null;
-
-  if (!project) {
-    project = await Project.findOne({ owner: userId, name });
-  }
-
-  if (!project) {
-    project = await Project.create({
-      name,
-      design,
-      frontend: [design],
-      projectId: crypto.randomBytes(4).toString("hex"),
-      owner: userId,
-      visibility: visibility || (isPublic ? "public" : "private"),
-      isPublished: isPublished || false,
-      description,
-      type: type || "frontend",
-      tags: tags || [],
-    });
-  } else {
-    const nextVisibility = visibility || (isPublic ? "public" : project.visibility || "private");
-    project.design = design;
-    project.frontend = [design];
-    project.visibility = nextVisibility;
-    project.isPublished = isPublished ?? project.isPublished;
-    project.description = description;
-    project.type = type || project.type;
-    project.tags = tags || project.tags;
-    project.updatedAt = new Date();
-    await project.save();
-  }
-  return project;
-};
-
-// Owner-scoped only - no unscoped fallbacks
-export const deleteProject = async (userId, projectId) => {
-  let project = await Project.findOneAndDelete({ owner: userId, projectId });
-  if (!project && mongoose.isValidObjectId(projectId)) {
-    project = await Project.findOneAndDelete({ _id: projectId, owner: userId });
-  }
-  return project;
-};
-
-// Fields a project owner may update on their own project. Everything else
-// (owner, projectId, workspace, isMarketplace, status, counters) is
-// protected server-side and cannot be set through this endpoint.
-const UPDATABLE = [
-  "name",
-  "description",
-  "design",
-  "frontend",
-  "backend",
-  "tags",
-  "type",
-  "thumbnail",
-  "visibility",
-];
-
-// Owner-scoped only - no unscoped fallbacks
-export const updateProject = async (userId, projectId, data) => {
-  const update = {
-    updatedAt: new Date(),
+export const listMarketplace = async (search = "") => {
+  const query = {
+    isMarketplace: true,
+    visibility: "public",
   };
-  for (const key of UPDATABLE) {
-    if (data[key] !== undefined) update[key] = data[key];
+  if (search) {
+    query.name = { $regex: escapeRegex(search), $options: "i" };
   }
-  // Accept the legacy boolean as a way to toggle public/private.
-  if (data.isPublic !== undefined) {
-    update.visibility = data.isPublic ? "public" : "private";
-  }
+  return Project.find(query)
+    .populate("owner", "username avatar")
+    .sort({ updatedAt: -1 });
+};
 
-  const apply = (q) => Project.findOneAndUpdate(q, update, { new: true });
-  let project = await apply({ owner: userId, projectId });
-  if (!project && mongoose.isValidObjectId(projectId)) {
-    project = await apply({ _id: projectId, owner: userId });
+// Accepts either the short public projectId or the Mongo _id.
+export const getProject = async (identifier) => {
+  if (!identifier) return null;
+  const byPublicId = await Project.findOne({ projectId: String(identifier) });
+  if (byPublicId) return byPublicId;
+  if (/^[a-f\d]{24}$/i.test(String(identifier))) {
+    return Project.findById(identifier);
   }
+  return null;
+};
+
+export const updateProject = async (identifier, payload) => {
+  const project = await getProject(identifier);
+  if (!project) return null;
+
+  const data = normalizeProject(payload || {});
+  if (data.name === "") {
+    const error = new Error("Project name is required");
+    error.statusCode = 400;
+    throw error;
+  }
+  delete data.owner;
+
+  Object.assign(project, data);
+  await project.save();
   return project;
+};
+
+export const deleteProject = async (identifier) => {
+  const project = await getProject(identifier);
+  if (!project) return null;
+  await project.deleteOne();
+  return project;
+};
+
+export const canViewProject = (project, userId) => {
+  if (!project) return false;
+  if (project.isPublic || project.visibility === "public") return true;
+  if (!userId) return false;
+  return String(project.owner?._id || project.owner) === String(userId);
+};
+
+export const canEditProject = (project, userId) => {
+  if (!project || !userId) return false;
+  return String(project.owner?._id || project.owner) === String(userId);
 };

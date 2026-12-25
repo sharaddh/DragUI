@@ -2,56 +2,54 @@ import Admin from "../models/Admin.js";
 import jwt from "jsonwebtoken";
 
 const generateToken = (id) => {
-  return jwt.sign(
-    { adminId: id },
-    process.env.JWT_SECRET,
-    { expiresIn: "7d" }
-  );
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+  return jwt.sign({ adminId: id }, process.env.JWT_SECRET, {
+    expiresIn: "7d",
+  });
 };
 
-export const registerAdmin = async (req, res, next) => {
+const serializeAdmin = (admin) => {
+  const safe = typeof admin.toJSON === "function" ? admin.toJSON() : { ...admin };
+  delete safe.password;
+  delete safe.__v;
+  return safe;
+};
+
+export const registerAdmin = async (req, res) => {
   try {
+    const { adminId, password, email } = req.body || {};
+    const setupKey = req.headers["x-admin-setup-key"] || req.body?.setupKey;
 
-    const {
-      adminId,
-      password,
-      email,
-      setupKey,
-    } = req.body;
+    const adminCount = await Admin.countDocuments();
 
-    // Admin registration is a privileged action. It stays closed unless the
-    // operator has configured ADMIN_SETUP_KEY in the server env.
-    //
-    // Fail-closed:
-    //  - if ADMIN_SETUP_KEY is not configured, deny ALL registrations (this
-    //    stops a freshly-deployed, unsecured server from being hijacked by
-    //    anyone who hits the endpoint before the operator sets a key);
-    //  - otherwise require a matching setupKey for both first-run bootstrap
-    //    and any additional admin accounts.
-    const setupKeyValid =
-      process.env.ADMIN_SETUP_KEY &&
-      typeof setupKey === "string" &&
-      setupKey === process.env.ADMIN_SETUP_KEY;
-
-    if (!setupKeyValid) {
-      return res.status(403).json({
-        success: false,
-        message: "Admin registration is disabled", 
-      });
+    if (adminCount > 0) {
+      const configuredKey = process.env.ADMIN_SETUP_KEY;
+      if (!configuredKey || setupKey !== configuredKey) {
+        return res.status(403).json({
+          success: false,
+          message: "Admin registration is disabled. Ask an existing admin to create your account.",
+        });
+      }
     }
 
-    if (!adminId || !password) {
+    if (!adminId || !password || !email) {
       return res.status(400).json({
         success: false,
-        message: "adminId and password are required",
+        message: "adminId, email and password are required",
+      });
+    }
+    if (String(password).length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Admin password must be at least 8 characters",
       });
     }
 
-    const exists =
-      await Admin.findOne({
-        adminId,
-      });
-
+    const exists = await Admin.findOne({
+      $or: [{ adminId }, { email: String(email).toLowerCase() }],
+    });
     if (exists) {
       return res.status(400).json({
         success: false,
@@ -59,71 +57,46 @@ export const registerAdmin = async (req, res, next) => {
       });
     }
 
-    const admin =
-      await Admin.create({
-        adminId,
-        password,
-        email,
-      });
+    const created = await Admin.create({
+      adminId,
+      password,
+      email: String(email).toLowerCase(),
+      role: adminCount === 0 ? "super_admin" : "admin",
+    });
 
     res.status(201).json({
       success: true,
-      token: generateToken(admin._id),
-      admin: {
-        _id: admin._id,
-        adminId: admin.adminId,
-        email: admin.email,
-        role: admin.role,
-        isActive: admin.isActive,
-      },
+      token: generateToken(created._id),
+      admin: serializeAdmin(created),
     });
-
   } catch (error) {
-
-  console.error(error);
-
-  res.status(500).json({
-    success: false,
-    message: error.message,
-  });
-
-
-
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
 };
 
-export const loginAdmin = async (req, res, next) => {
+export const loginAdmin = async (req, res) => {
   try {
+    const { adminId, password } = req.body || {};
 
-    const {
-      adminId,
-      password,
-    } = req.body;
-
-    const admin =
-      await Admin.findOne({
-        adminId,
+    if (!adminId || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Admin ID and password are required",
       });
+    }
 
-    if (!admin) {
+    const admin = await Admin.findOne({ adminId }).select("+password");
+    if (!admin || !admin.password) {
       return res.status(401).json({
         success: false,
         message: "Invalid credentials",
       });
     }
 
-    if (!admin.isActive) {
-      return res.status(401).json({
-        success: false,
-        message: "Account disabled",
-      });
-    }
-
-    const match =
-      await admin.comparePassword(
-        password
-      );
-
+    const match = await admin.comparePassword(password);
     if (!match) {
       return res.status(401).json({
         success: false,
@@ -137,50 +110,30 @@ export const loginAdmin = async (req, res, next) => {
     res.json({
       success: true,
       token: generateToken(admin._id),
-      admin: {
-        _id: admin._id,
-        adminId: admin.adminId,
-        email: admin.email,
-        role: admin.role,
-        isActive: admin.isActive,
-      },
+      admin: serializeAdmin(admin),
     });
-
   } catch (error) {
-
     res.status(500).json({
       success: false,
       message: error.message,
     });
-
   }
 };
 
-export const getProfile = async (
-  req,
-  res,
-  next
-) => {
-
+export const getProfile = async (req, res) => {
   try {
-
-    const admin =
-      await Admin.findById(
-        req.adminId
-      ).select("-password");
-
+    const admin = await Admin.findById(req.adminId).select("-password");
+    if (!admin) {
+      return res.status(404).json({ success: false, message: "Admin not found" });
+    }
     res.json({
       success: true,
-      admin,
+      admin: serializeAdmin(admin),
     });
-
   } catch (error) {
-
     res.status(500).json({
       success: false,
       message: error.message,
     });
-
   }
-
 };

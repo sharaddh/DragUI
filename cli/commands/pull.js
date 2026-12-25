@@ -12,8 +12,65 @@ function escapeHtml(str) {
 const BUILTIN_TYPES = new Set([
   "div", "text", "heading", "paragraph", "button", "image", "input", "link",
   "divider", "card", "list", "icon", "video", "navbar", "hero", "container",
-  "section", "footer",
+  "section", "footer", "sidebar", "contactform",
 ]);
+
+const styleKeys = new Set(`color backgroundColor fontSize fontFamily fontWeight lineHeight
+  textAlign textDecoration textTransform letterSpacing padding margin width height display border
+  borderRadius borderWidth borderStyle borderColor boxShadow minHeight maxHeight minWidth maxWidth
+  gap flexDirection justifyContent alignItems alignContent flexWrap paddingTop paddingBottom paddingLeft
+  paddingRight marginTop marginBottom marginLeft marginRight position opacity overflow objectFit gridTemplateColumns`.split(/\s+/));
+
+function normalizeDesign(node, endpoint) {
+  if (Array.isArray(node)) return node.map(n => normalizeDesign(n, endpoint));
+  if (!node) return node;
+  const props = { ...node.props };
+  props.style = { ...props.style };
+  for (const [key, value] of Object.entries(props)) {
+    if (styleKeys.has(key)) props.style[key] = value;
+  }
+  let type = String(node.type).toLowerCase();
+  if (type === "button" && props.href) type = "link";
+  if (type === "heading" && !/^h[1-6]$/.test(props.level)) props.level = "h2";
+  if (type === "link" && !/^(https?:\/\/|mailto:|tel:|#|\/(?!\/))/i.test(props.href)) props.href = "#";
+  return { ...node, props, type, endpoint, children: normalizeDesign(node.children || [], endpoint) };
+}
+
+// Shared by the static page and React export. Only the published DropUI form accepts submissions.
+async function submitContact(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = form.querySelector("output");
+  const button = form.querySelector("button");
+  button.disabled = true;
+  try {
+    const response = await fetch(form.dataset.endpoint, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+    });
+    if (!response.ok) throw new Error();
+    form.reset();
+    status.textContent = form.dataset.success;
+  } catch {
+    status.textContent = "Unable to send. Please try again.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function contactMarkup(node, jsx) {
+  const p = node.props;
+  const cls = jsx ? "className" : "class";
+  const attr = value => jsx ? `{${JSON.stringify(String(value || ""))}}` : `"${escapeHtml(String(value || ""))}"`;
+  return `<form ${cls}="grid gap-3 max-w-[480px] w-full rounded-2xl border bg-white p-5 text-sm text-slate-900" data-endpoint=${attr(node.endpoint)} data-success=${attr(p.success || "Sent")} ${jsx ? "onSubmit={submitContact}" : 'onsubmit="submitContact(event)"'}>
+    <strong ${cls}="text-lg">${jsx ? attr(p.title) : escapeHtml(p.title)}</strong>
+    <input type="hidden" name="formId" value=${attr(node.id)} />
+    <label>Email<input ${cls}="block w-full rounded-lg border p-2" name="email" type="email" required /></label>
+    <label>Message<textarea ${cls}="block w-full rounded-lg border p-2" name="message" required rows="3"></textarea></label>
+    <button ${cls}="rounded-lg bg-slate-900 p-3 text-white">${jsx ? attr(p.submitLabel) : escapeHtml(p.submitLabel)}</button>
+    <output></output>
+  </form>`;
+}
 
 // Custom components whose source never made it into the saved design
 // (added before source-storing existed, or saved by an older client).
@@ -66,7 +123,13 @@ function prepareCustomSource(code, compName) {
     }
   }
   if (!replaced) return null;
-  return { src, uses };
+  return { src: `const ${compName} = (() => {
+    const { useState, useEffect, useMemo, useCallback, useRef, useReducer, useContext, useLayoutEffect } = React;
+    {
+      ${src}
+      return ${compName};
+    }
+  })();`, uses };
 }
 
 function collectCustomNodes(design) {
@@ -114,6 +177,8 @@ function renderNode(node, customMap) {
   }
 
   switch (node.type) {
+    case "contactform":
+      return `<div${attrs}>${contactMarkup(node, false)}</div>`;
     case "heading": {
       const level = p.level || "h2";
       return `<${level}${attrs}>${escapeHtml(p.text || "")}</${level}>`;
@@ -152,8 +217,6 @@ function generateHtml(design, projectName) {
   let body = "";
   if (Array.isArray(design)) {
     body = design.map((n) => renderNode(n, customMap)).join("\n");
-  } else if (design?.children) {
-    body = (design.children || []).map((n) => renderNode(n, customMap)).join("\n");
   } else if (design?.type) {
     body = renderNode(design, customMap);
   }
@@ -244,6 +307,7 @@ ${mounts.join("\n")}
 </head>
 <body>
 ${body}
+${body.includes("data-endpoint=") ? `<script>${submitContact.toString()}</script>` : ""}
 ${customScript}
 </body>
 </html>`;
@@ -258,14 +322,15 @@ export default async function pull(projectId, opts = {}) {
   try {
     console.log(`Fetching project ${projectId}...`);
     const token = getToken();
-    const res = await axios.get(`${API}/cli/pull/${projectId}`, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const res = await axios.get(`${API}/cli/pull/${encodeURIComponent(projectId)}`, {
+      headers,
+      timeout: 20000,
     });
 
     const project = res.data.project;
     if (!project) {
+      process.exitCode = 1;
       console.log("Project not found.");
       return;
     }
@@ -288,10 +353,11 @@ export default async function pull(projectId, opts = {}) {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    const design = project.design || project.frontend || [];
+    const raw = project.design || project.frontend || [];
+    const design = normalizeDesign(raw, `${API}/projects/${encodeURIComponent(project.projectId || projectId)}/submissions`);
 
     // Save design.json
-    fs.writeFileSync(path.join(dir, "design.json"), JSON.stringify(design, null, 2));
+    fs.writeFileSync(path.join(dir, "design.json"), JSON.stringify(raw, null, 2));
 
     // Generate and save index.html
     const html = generateHtml(design, project.name);
@@ -351,7 +417,18 @@ Copy \`Component.jsx\` into \`src/\`, import it in \`App.jsx\`, and include Tail
     }
   } catch (error) {
     process.exitCode = 1;
-    console.error("Pull failed:", error.response?.data?.message || error.message);
+    const status = error.response?.status;
+    if (status === 401 || status === 403) {
+      console.error(
+        "Pull failed:",
+        error.response?.data?.message ||
+          "You do not have access to this project. Run 'dropui login' with the project owner account."
+      );
+    } else if (status === 404) {
+      console.error("Pull failed:", error.response?.data?.message || "Project not found.");
+    } else {
+      console.error("Pull failed:", error.response?.data?.message || error.message);
+    }
   }
 }
 
@@ -403,6 +480,8 @@ function generateReactComponent(design) {
     }
 
     switch (node.type) {
+      case "contactform":
+        return `<div${styleStr}>${contactMarkup(node, true)}</div>`;
       case "heading": {
         const level = p.level || "h2";
         return `  <${level}${cls ? ` className="${escapeJsxAttr(cls)}"` : ""}${styleStr}>${escapeJsxText(p.text)}</${level}>`;
@@ -437,8 +516,6 @@ ${p.text ? `    ${escapeJsxText(p.text)}\n` : ""}${children ? children + "\n" : 
   let content = "";
   if (Array.isArray(design)) {
     content = design.map(renderJSX).join("\n");
-  } else if (design?.children) {
-    content = (design.children || []).map(renderJSX).join("\n");
   } else if (design?.type) {
     content = renderJSX(design);
   }
@@ -449,6 +526,7 @@ ${p.text ? `    ${escapeJsxText(p.text)}\n` : ""}${children ? children + "\n" : 
   const customSources = [...customMap.values()].map((c) => `// inlined admin component\n${c.src}`).join("\n\n");
 
   return `${libImports ? libImports + "\n" : ""}import React from "react";
+${content.includes("data-endpoint=") ? submitContact.toString() : ""}
 ${customSources ? "\n" + customSources + "\n" : ""}
 export default function Component() {
   return (

@@ -1,331 +1,190 @@
-﻿![Header](./i.jpeg)
+﻿![DropUI](./i.jpeg)
+
 # DropUI
 
-DropUI is a modular full-stack visual app builder that enables teams to design, manage, and generate React-based applications through a drag-and-drop builder, an admin registry dashboard, a shared backend API, and a developer CLI.
+DropUI is a full-stack visual UI builder: drag components onto a canvas, tune
+styles and props, save projects to the cloud, manage a reusable component
+registry from an admin dashboard, and pull saved projects down as React code
+with a publishable npm CLI.
 
----
-
-## 🚀 Overview
-
-DropUI is designed for production-ready development workflows with separate apps for:
-
-- **Client**: Visual builder and page editor
-- **Admin**: Registry, component management, and administration
-- **Server**: REST API, authentication, project storage, and code generation
-- **CLI**: Developer tools for authentication and pulling generated projects
-- **Templates**: Scaffolding assets for frontend and backend generation
-
-This repository is intended as a complete end-to-end platform for building and exporting React applications from a low-code/no-code interface.
-
----
-
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
 DragUI/
-├── Client/           # Builder frontend for end users
-├── admin/            # Admin dashboard for registry and component management
-├── server/           # Backend API, auth, storage, and generation services
-├── cli/             # Developer CLI (login, pull, registry workflows)
-├── templates/        # Frontend/backend scaffolding templates
-├── ADMIN_SETUP.md    # Admin onboarding and setup notes
-├── PROJECT_BLUEPRINT.md # Architecture and design documentation
-└── README.md         # This file
+├── Client/           # User-facing visual builder (React 19 + Vite + Zustand)
+├── admin/            # Admin dashboard and component registry (React + Vite)
+├── server/           # Express 5 API, auth, projects, registry and AI helpers
+├── cli/              # npm package `dropui-cli` (bin: `dropui`)
+├── ADMIN_SETUP.md    # Admin bootstrap and API notes
+├── PROJECT_BLUEPRINT.md
+└── README.md
 ```
 
----
+## Features
 
-## 🌟 Core Features
+- **Visual builder** — drag-and-drop canvas, component tree, property inspector,
+  responsive preview, undo/redo, themes, and saved project designs.
+- **Accounts and projects** — email/password auth, optional Google/GitHub OAuth,
+  project dashboard, public/marketplace visibility, and CLI login approval.
+- **Admin dashboard** — dashboard metrics, component editor with live preview,
+  Monaco code editing, version history, lock/unlock, publish/archive, asset and
+  marketplace metadata, plus activity/presence views.
+- **Component registry** — public registry API and search for reusable
+  components, with admin CRUD and versioning endpoints.
+- **CLI (`dropui`)** — login (password, OAuth or token), list/pull projects as
+  `design.json` + `index.html` + `Component.jsx`, search/install/update/remove
+  registry components, validate/doctor, publish components, and workspace tools.
 
-- Visual drag-and-drop UI builder
-- Component registry and reusable component authoring
-- Authentication for users and admin access
-- Persistent project storage and versioned components
-- CLI support for login, pull, and developer workflows
-- Template-driven app generation for frontend and backend
-- Extensible architecture for production deployments
+## Requirements
 
----
+- Node.js **22.13+** (recommended; the CLI's dependencies require it)
+- npm 10+
+- MongoDB (local or Atlas)
+- Optional: Redis, Cloudinary, OpenAI, Google/GitHub OAuth credentials
 
-## 🧩 Application Breakdown
+## Quick Start
 
-### Client
-
-**Purpose:** End-user builder application.
-
-**Capabilities:**
-
-- Sign in and manage sessions
-- Build UI using drag-and-drop components
-- Configure component properties and layout
-- Preview generated UI in real time
-- Save projects and component tree data
-
-**Tech stack:**
-
-- React 19
-- Vite
-- Tailwind CSS 4
-- React Router
-- Zustand
-- Axios
-- DnD Kit
-
-### Admin
-
-**Purpose:** Registry and admin management.
-
-**Capabilities:**
-
-- Admin login / protected routes
-- Component and registry management
-- Create and manage reusable component definitions
-- Monitor project and user activity
-
-**Tech stack:**
-
-- React 18
-- Vite
-- Axios
-
-### Server
-
-**Purpose:** Backend API and generation engine.
-
-**Capabilities:**
-
-- Authentication and authorization
-- Project CRUD endpoints
-- Component registry API
-- Code generation and template orchestration
-- File upload handling and asset storage
-
-**Tech stack:**
-
-- Node.js
-- Express 5
-- MongoDB / Mongoose
-- JWT
-- Passport.js
-- express-session
-- Multer
-
-### CLI
-
-**Purpose:** Developer tooling and project synchronization.
-
-**Capabilities:**
-
-- `dropui login`
-- `dropui pull <projectId>`
-- `dropui logout`
-- `dropui whoami`
-
-**Implementation:**
-
-- Node.js
-- Local callback server
-- Browser-based OAuth/auth flow
-- Local config token storage
-
-### Templates
-
-**Purpose:** Static scaffolding assets for generated applications.
-
-**Contents:**
-
-- Frontend templates
-- Backend templates
-- Project generation resources
-
----
-
-## ✅ Requirements
-
-- Node.js 18+ installed
-- npm 10+ installed
-- MongoDB instance available locally or remotely
-- Git for source control and CLI workflow
-
----
-
-## ⚙️ Setup
-
-### 1. Clone the repository
+### 1. Install dependencies
 
 ```bash
-git clone <repository-url>
-cd DragUI
+cd server && npm install && cd ..
+cd Client && npm install && cd ..
+cd admin && npm install && cd ..
+cd cli && npm install && cd ..
 ```
 
-### 2. Install dependencies for each app
+### 2. Configure environment variables
+
+Copy the example files and fill in your own values. Never commit real secrets.
 
 ```bash
-cd server
-npm install
-
-cd ../Client
-npm install
-
-cd ../admin
-npm install
-
-cd ../cli
-npm install
+cp server/.env.example server/.env
+cp Client/.env.example Client/.env
+cp admin/.env.example admin/.env
 ```
 
-### 3. Configure environment variables
+Key variables:
 
-Create `.env` files for each application as needed.
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `MONGO_URI` | `server/.env` | MongoDB connection string |
+| `JWT_SECRET`, `SESSION_SECRET` | `server/.env` | Long random signing secrets |
+| `CLIENT_URL`, `ADMIN_URL` | `server/.env` | CORS and OAuth redirect allowlist |
+| `ADMIN_SETUP_KEY` | `server/.env` | Required to register admins after the first one |
+| `GOOGLE_*`, `GITHUB_*` | `server/.env` | Optional OAuth providers (disabled when blank) |
+| `CLOUDINARY_*` | `server/.env` | Optional image uploads |
+| `OPENAI_API_KEY` | `server/.env` | Optional AI generate/fix features |
+| `VITE_API_URL` | `Client/.env`, `admin/.env` | API base URL (default `http://localhost:5000/api`) |
 
-Recommended locations:
-
-- `server/.env`
-- `Client/.env`
-- `admin/.env`
-
-> The repo does not include committed secret values. Add your own API URLs, MongoDB connection strings, JWT secrets, and OAuth keys.
-
----
-
-## 🚀 Run Locally
-
-### Start the server
+### 3. Run the apps
 
 ```bash
-cd server
-npm run dev
+# Terminal 1 — API
+cd server && npm run dev      # http://localhost:5000
+
+# Terminal 2 — builder
+cd Client && npm run dev      # http://localhost:5173
+
+# Terminal 3 — admin dashboard
+cd admin && npm run dev       # http://localhost:3001
 ```
 
-### Start the client builder
+Check the API with `curl http://localhost:5000/api/health`.
+
+### 4. Create the first admin
+
+The first admin can register without a setup key:
 
 ```bash
-cd Client
-npm run dev
+curl -X POST http://localhost:5000/api/admin-auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"adminId":"admin","email":"admin@example.com","password":"use-a-strong-password"}'
 ```
 
-### Start the admin dashboard
+After the first admin exists, set `ADMIN_SETUP_KEY` in `server/.env` and pass
+it in the `x-admin-setup-key` header (or `setupKey` body field) to register
+additional admins.
 
-```bash
-cd admin
-npm run dev
-```
+## CLI
 
-### Use the CLI
+### Local development
 
 ```bash
 cd cli
 npm link
-
-dropui login          # opens the browser - email/password, Google, or GitHub
-dropui whoami         # shows the signed-in account
-dropui projects       # lists your projects with their pull ids
-dropui pull <id>      # exports design.json, index.html, Component.jsx
-dropui admin-login    # separate terminal login for platform admins
+dropui --help
 ```
 
-`pull` writes a ready-to-use folder: open `index.html` directly for a static preview,
-or drop `Component.jsx` into any React + Tailwind project (custom admin components
-also need `framer-motion` and `canvas-confetti`).
-
----
-
-## 🧪 Production Build
-
-### Build Client
+### Install from npm (after publishing)
 
 ```bash
-cd Client
-npm run build
+npm install -g dropui-cli
+dropui login
+dropui projects
+dropui pull <projectId>
 ```
 
-### Build Admin
+### Publish to npm
+
+The package is named `dropui-cli` and exposes the `dropui` binary. It runs a
+syntax check on every source file before publishing (`prepublishOnly`).
 
 ```bash
-cd admin
-npm run build
+cd cli
+npm login
+npm run check
+npm pack --dry-run
+npm publish --dry-run
+npm publish
 ```
 
-### Server Production
+Credentials are stored at `~/.dropui/auth.json` (override with
+`DROPUI_AUTH_FILE`). The CLI defaults to `http://localhost:5000/api` and
+`http://localhost:5173`; override with `DROPUI_API_URL` and `DROPUI_CLIENT_URL`.
+
+See [`cli/README.md`](./cli/README.md) for the full command reference.
+
+## API Overview
+
+| Base path | Description |
+| --- | --- |
+| `/api/health` | Liveness and database status |
+| `/api/auth` | Register, login, profile, notifications, OAuth |
+| `/api/projects` | Project CRUD, save, public marketplace listing |
+| `/api/registry` | Public component registry, search, manifests, versions |
+| `/api/components` | Admin component CRUD, publish/archive, versions, lock/unlock |
+| `/api/admin-auth` | Admin register/login/profile |
+| `/api/admin` | Admin dashboard metrics |
+| `/api/cli` | CLI login approval and project pull helpers |
+| `/api/marketplace` | Marketplace listing and popular components |
+| `/api/search` | Component search |
+| `/api/upload` | Authenticated image upload (8 MB images) |
+| `/api/ai` | Optional AI component generate/fix helpers |
+| `/api/activity`, `/api/presence` | Admin activity feed and presence |
+
+Authentication uses Bearer JWTs. User routes accept user tokens; admin API
+routes require admin tokens (with `/api/admin-auth/register` and `/login` as
+the public entrypoints) and verify the admin account still exists.
+
+## Build and Verify
 
 ```bash
-cd server
-npm install --production
-node server.js
+cd Client && npm run build
+cd admin && npm run build
+cd cli && npm run check && npm pack --dry-run
 ```
 
-### CLI Packaging
+## Security Notes
 
-The CLI is designed to be installed globally or linked locally using `npm link`.
+- `.env` files are ignored by git; use `.env.example` as the template.
+- Set long, unique `JWT_SECRET` and `SESSION_SECRET` values in production.
+- OAuth redirect targets are restricted to configured origins and loopback
+  addresses used by CLI login.
+- Admin endpoints require an admin JWT; registration is locked behind
+  `ADMIN_SETUP_KEY` once an admin exists.
+- If you previously committed environment files or secrets, treat those values
+  as compromised and rotate every key and credential.
 
----
+## License
 
-## 📦 Deployment Recommendations
-
-- Host the server on a managed Node.js platform or container service
-- Use MongoDB Atlas or a managed MongoDB cluster
-- Deploy `Client` and `admin` as static Vite builds behind a CDN
-- Secure API endpoints with HTTPS and JWT validation
-- Configure environment variables securely in production
-- Enable CORS only for trusted frontend origins
-
----
-
-## 🔧 Folder Summary
-
-### `Client/`
-
-- `src/App.jsx` – main builder entry
-- `src/components/` – builder UI components
-- `src/api/` – API integration
-- `src/pages/` – route pages
-- `src/utils/` – helper functions and registry
-
-### `admin/`
-
-- `src/App.jsx` – admin app entry
-- `src/components/` – admin UI screens and forms
-
-### `server/`
-
-- `server.js` – Express entrypoint
-- `routes/` – API route definitions
-- `controllers/` – request handling logic
-- `models/` – MongoDB schemas
-- `services/` – business logic and generation utilities
-- `middleware/` – auth, upload, and error handling
-
-### `cli/`
-
-- `bin/index.js` – CLI bootstrap
-- `commands/` – command implementations
-- `utils/` – shared helpers and auth flow
-
-### `templates/`
-
-- `backend/` – backend scaffolding templates
-- `frontend/` – frontend scaffolding templates
-
----
-
-## 📌 Notes
-
-- See `PROJECT_BLUEPRINT.md` for full architectural details.
-- Use `ADMIN_SETUP.md` for admin onboarding and registry instructions.
-- `temp-generated.jsx` contains temporary generated UI output.
-
----
-
-## 🤝 Contributing
-
-If you want to contribute:
-
-1. Fork the repository
-2. Create a feature branch
-3. Open a pull request with a clear description
-
----
-
-## 📄 License
-
-This project includes a `LICENCE` file in the repository root. Review it for license terms.
+MIT. See [`LICENCE`](./LICENCE) and [`cli/LICENSE`](./cli/LICENSE).

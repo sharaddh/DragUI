@@ -3,11 +3,14 @@ import React from "react";
 const ButtonComponent = React.forwardRef(({
   text = "Button",
   className = "",
+  style,
+  children,
   ...props
 }, ref) => {
   return (
-    <button ref={ref} className={className} {...props}>
+    <button ref={ref} type="button" className={className} style={style} {...props}>
       {text}
+      {children}
     </button>
   );
 });

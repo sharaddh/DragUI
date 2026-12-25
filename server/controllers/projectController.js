@@ -1,27 +1,35 @@
 import * as projectService from "../services/projectService.js";
+import Notification from "../models/Notification.js";
+import Submission from "../models/Submission.js";
+
+const handleError = (res, error) => {
+  const status = error.statusCode || (error.name === "ValidationError" ? 400 : 500);
+  return res.status(status).json({
+    success: false,
+    message: error.message || "Request failed",
+  });
+};
+
+const notify = async (userId, title, message, type = "info") => {
+  try {
+    if (userId) await Notification.create({ user: userId, title, message, type });
+  } catch {
+    // Notifications are best-effort and must never fail the main request.
+  }
+};
 
 export const create = async (req, res) => {
   try {
     const project = await projectService.createProject(req.body, req.userId);
+    await notify(
+      req.userId,
+      "Project created",
+      `"${project.name}" is ready to build.`,
+      "success"
+    );
     res.status(201).json({ success: true, project });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-export const getOne = async (req, res) => {
-  try {
-    // userId is undefined for anonymous requests - public projects remain viewable
-    const project = await projectService.getProject(
-      req.params.projectId,
-      req.userId
-    );
-    if (!project) {
-      return res.status(404).json({ success: false });
-    }
-    res.json({ success: true, project });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    handleError(res, error);
   }
 };
 
@@ -30,84 +38,65 @@ export const list = async (req, res) => {
     const projects = await projectService.listProjects(req.userId);
     res.json({ success: true, projects });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    handleError(res, error);
   }
 };
 
-function isValidDesign(design) {
-  if (!design || typeof design !== "object" || Array.isArray(design)) return false;
-  if (design.type !== "root") return false;
-  if (!Array.isArray(design.children)) return false;
-  // Every child must at least carry a type and its own children bucket
-  return design.children.every(
-    (node) => node && typeof node === "object" && typeof node.type === "string"
-  );
-}
-
-const MAX_TREE_NODES = 500;
-const MAX_TREE_DEPTH = 8;
-
-function designSize(design) {
-  let nodes = 0;
-  let maxDepth = 0;
-  (function walk(node, depth) {
-    nodes += 1;
-    maxDepth = Math.max(maxDepth, depth);
-    (node.children || []).forEach((child) => walk(child, depth + 1));
-  })(design, 1);
-  return { nodes, maxDepth };
-}
-
-export const save = async (req, res) => {
+export const marketplace = async (req, res) => {
   try {
-    const { name, design } = req.body;
-
-    if (!name || !String(name).trim()) {
-      return res.status(400).json({ success: false, message: "Project name is required" });
-    }
-
-    if (!isValidDesign(design)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid design payload: expected a root node with children",
-      });
-    }
-
-    const { nodes, maxDepth } = designSize(design);
-    if (nodes > MAX_TREE_NODES || maxDepth > MAX_TREE_DEPTH) {
-      return res.status(400).json({
-        success: false,
-        message: `Design too large: ${nodes} nodes at depth ${maxDepth} (max ${MAX_TREE_NODES} nodes, depth ${MAX_TREE_DEPTH})`,
-      });
-    }
-
-    const project = await projectService.saveProject(req.userId, req.body);
-    res.json({ success: true, project });
+    const projects = await projectService.listMarketplace(
+      typeof req.query.q === "string" ? req.query.q : ""
+    );
+    res.json({ success: true, projects });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    handleError(res, error);
   }
 };
 
-export const deleteProject = async (req, res) => {
+export const getOne = async (req, res) => {
   try {
-    const deleted = await projectService.deleteProject(req.userId, req.params.projectId);
-    if (!deleted) {
+    const project = await projectService.getProject(req.params.projectId);
+    if (!project) {
       return res.status(404).json({ success: false, message: "Project not found" });
     }
-    res.json({ success: true });
+    if (!projectService.canViewProject(project, req.userId)) {
+      return res.status(403).json({ success: false, message: "You do not have access to this project" });
+    }
+    res.json({ success: true, project });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    handleError(res, error);
   }
 };
 
 export const update = async (req, res) => {
   try {
-    const project = await projectService.updateProject(req.userId, req.params.projectId, req.body);
-    if (!project) {
+    const existing = await projectService.getProject(req.params.projectId);
+    if (!existing) {
       return res.status(404).json({ success: false, message: "Project not found" });
     }
+    if (!projectService.canEditProject(existing, req.userId)) {
+      return res.status(403).json({ success: false, message: "You cannot edit this project" });
+    }
+    const project = await projectService.updateProject(req.params.projectId, req.body);
     res.json({ success: true, project });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    handleError(res, error);
+  }
+};
+
+export const remove = async (req, res) => {
+  try {
+    const existing = await projectService.getProject(req.params.projectId);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: "Project not found" });
+    }
+    if (!projectService.canEditProject(existing, req.userId)) {
+      return res.status(403).json({ success: false, message: "You cannot delete this project" });
+    }
+    await existing.deleteOne();
+    await Submission.deleteMany({ project: existing._id });
+    res.json({ success: true, message: "Project deleted" });
+  } catch (error) {
+    handleError(res, error);
   }
 };

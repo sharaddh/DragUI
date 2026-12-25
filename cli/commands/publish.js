@@ -1,223 +1,100 @@
+import fs from "fs";
 import path from "path";
-
-import fs from "fs-extra";
-
+import axios from "axios";
+import chalk from "chalk";
 import ora from "ora";
 
-import chalk from "chalk";
+import { getAuth } from "../utils/auth.js";
+import { getConfig, API_BASE } from "../utils/config.js";
 
-import {
- getConfig,
- API_BASE
-}
-from "../utils/config.js";
+const toComponentName = (file) => {
+  const base = path.basename(file, ".jsx");
+  return base
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase() || "component";
+};
 
-import {
- getToken,
- getRole
-}
-from "../utils/auth.js";
+export default async function publish(dirArg) {
+  const { token, role } = getAuth();
 
-import axios from "axios";
-
-function collectJsxFiles(
- dir,
- root,
- out = []
-){
-
- for (
-  const entry
-  of fs.readdirSync(
-   dir,
-   {
-    withFileTypes:true
-   }
-  )
- ){
-
-  const full =
-   path.join(
-    dir,
-    entry.name
-   );
-
-  if(
-   entry.isDirectory()
-  ){
-
-   collectJsxFiles(
-    full,
-    root,
-    out
-   );
-
-  }else if(
-   entry.isFile() &&
-   entry.name.endsWith(
-    ".jsx"
-   )
-  ){
-
-   out.push({
-    absolute:
-     full,
-
-    relative:
-     path
-      .relative(
-       root,
-       full
-      )
-      .split(path.sep)
-      .join("/")
-   });
-
+  if (!token) {
+    process.exitCode = 1;
+    console.log(chalk.red("Not logged in. Run 'dropui admin-login' first."));
+    return;
   }
 
- }
-
- return out;
-
-}
-
-export default async function publish(){
-
- const spinner =
-  ora(
-   "Publishing..."
-  ).start();
-
- try{
-
-const token =
-  getToken();
-
- const config =
-  getConfig();
-
- if (
-  !token
- ) {
-  throw new Error(
-   "Not logged in. Run 'dropui login' first."
-  );
- }
-
- if (
-  getRole() !== "admin"
- ) {
-  throw new Error(
-   "Publishing requires an admin account. Run 'dropui admin-login' first."
-  );
- }
-
- let pkg;
- try {
-
-  pkg =
-   JSON.parse(
-    fs.readFileSync(
-     "package.json",
-     "utf8"
-    )
-   );
-
- } catch {
-
-  throw new Error(
-   "Could not read package.json - run 'dropui init' in your project root"
-  );
-
- }
-
- if (
-  !fs.existsSync(
-   config.componentsDir
-  )
- ) {
-  throw new Error(
-   `${config.componentsDir} does not exist - run 'dropui init' first`
-  );
- }
-
- const jsxFiles =
-   collectJsxFiles(
-    config.componentsDir,
-    path.resolve(
-     config.componentsDir
-    )
-   );
-
-  if(
-   !jsxFiles.length
-  ){
-
-   throw new Error(
-    `No .jsx files found in ${config.componentsDir}`
-   );
-
+  if (role !== "admin") {
+    process.exitCode = 1;
+    console.log(chalk.red("Publishing to the registry requires an admin session."));
+    console.log(chalk.gray("Run 'dropui admin-login' to authenticate as an administrator."));
+    return;
   }
 
-  const files =
-   jsxFiles.map(
-    file=>({
+  let config = {};
+  try {
+    config = getConfig();
+  } catch {
+    // Publishing a folder does not strictly need dropui.config.json.
+  }
 
-     path:
-      file.relative,
+  const sourceDir = path.resolve(dirArg || config.componentsDir || "src/components");
 
-     content:
-      fs.readFileSync(
-       file.absolute,
-       "utf8"
-      )
+  if (!fs.existsSync(sourceDir) || !fs.statSync(sourceDir).isDirectory()) {
+    process.exitCode = 1;
+    console.log(chalk.red(`Directory not found: ${sourceDir}`));
+    return;
+  }
 
-    })
-   );
+  const files = fs
+    .readdirSync(sourceDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".jsx"))
+    .map((entry) => entry.name)
+    .sort();
 
-  const payload = {
-   name:
-    pkg.name,
-   type:
-    "frontend",
-   category:
-    "UI",
-   description:
-    pkg.description || "",
-   code:
-    files[0].content,
-   files
-  };
+  if (!files.length) {
+    process.exitCode = 1;
+    console.log(chalk.yellow(`No .jsx files found in ${sourceDir}.`));
+    return;
+  }
 
-  await axios.post(
+  const components = files.map((fileName) => {
+    const fullPath = path.join(sourceDir, fileName);
+    const code = fs.readFileSync(fullPath, "utf8");
+    const rawName = path.basename(fileName, ".jsx");
+    const name = toComponentName(fileName);
+    return {
+      name,
+      label: rawName,
+      code,
+      category: "components",
+      type: "frontend",
+      description: rawName,
+    };
+  });
 
-   `${API_BASE}/cli/publish`,
+  const spinner = ora(`Publishing ${components.length} component${components.length === 1 ? "" : "s"}...`).start();
 
-   payload,
+  try {
+    const res = await axios.post(
+      `${API_BASE}/cli/publish`,
+      { components },
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 30000,
+      }
+    );
 
-   {
-    headers:{
-     Authorization:
-      `Bearer ${token}`
+    const published = res.data?.components || (res.data?.component ? [res.data.component] : []);
+    spinner.succeed(
+      `Published ${published.length || components.length} component${components.length === 1 ? "" : "s"}`
+    );
+    for (const item of published) {
+      console.log(chalk.gray(`  → ${item.name} ${item._id ? `(${item._id})` : ""}`));
     }
-   }
-
-  );
-
-  spinner.succeed(
-   `Published ${files.length} component file(s)`
-  );
-
- }catch(error){
-
-  process.exitCode = 1;
-
-  spinner.fail(
-   chalk.red(
-    error.message
-   )
-  );
-
- }
-
+  } catch (error) {
+    process.exitCode = 1;
+    spinner.fail(chalk.red(error.response?.data?.message || error.message));
+  }
 }
