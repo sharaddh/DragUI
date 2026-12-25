@@ -4,7 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>dragui</title>
+    <title>DropUI</title>
+    <script>
+      try {
+        if (localStorage.getItem("dropui-dark") === "true") {
+          document.documentElement.dataset.mode = "dark";
+        }
+      } catch {}
+    </script>
+    <style>html[data-mode="dark"] { background: #0c0c0f; color-scheme: dark; }</style>
   </head>
   <body>
     <div id="root"></div>
