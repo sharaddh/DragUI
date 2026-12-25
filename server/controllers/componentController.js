@@ -7,7 +7,8 @@ import slugify from "slugify";
 import extractProps from "../utils/extractProps.js";
 import extractDependencies from "../utils/extractDependencies.js";
 import { saveTemplate } from "../services/templateService.js";
-import { renderThumbnail } from "../services/renderThumbnail.js"; // Adjust path if necessary!
+import { renderThumbnail } from "../services/renderThumbnail.js";
+import { buildManifest } from "../services/manifestService.js";
 /*
 /*
 =====================================
@@ -44,14 +45,14 @@ GET ALL COMPONENTS
 
 export const getAll = async (req, res) => {
   try {
-    const page =
-      Number(req.query.page) || 1;
+    const requestedPage = Number.parseInt(req.query.page, 10);
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(Math.max(requestedLimit, 1), 100)
+      : 20;
 
-    const limit =
-      Number(req.query.limit) || 20;
-
-    const skip =
-      (page - 1) * limit;
+    const skip = (page - 1) * limit;
 
     const total =
       await Component.countDocuments();
@@ -217,7 +218,13 @@ export const update = async (req, res) => {
       updatedTemplatePath = template.path;
     }
 
-    const updatedProps = code ? extractProps(code) : existingComponent.props;
+    const providedProps = Array.isArray(req.body.props) ? req.body.props : null;
+    const updatedProps =
+      providedProps && providedProps.length
+        ? providedProps
+        : code
+          ? extractProps(code)
+          : existingComponent.props;
     const updatedDependencies = code ? extractDependencies(code) : existingComponent.dependencies;
 
     // 1. Update the database
@@ -230,7 +237,7 @@ export const update = async (req, res) => {
         props: updatedProps,
         dependencies: updatedDependencies,
       },
-      { returnDocument: 'after' }
+      { new: true }
     );
 
     // 🌟 2. BRUTE-FORCE THUMBNAIL GENERATOR 🌟
@@ -438,7 +445,7 @@ export const getVersions =
       const versions =
         await ComponentVersion.find(
           {
-            component:
+            componentId:
               req.params.id,
           }
         ).sort({
@@ -529,4 +536,49 @@ async(
 
  }
 
+};
+
+export const archiveComponent = async (req, res) => {
+  try {
+    const component = await Component.findByIdAndUpdate(
+      req.params.id,
+      { status: "archived" },
+      { new: true }
+    );
+
+    if (!component) {
+      return res.status(404).json({
+        success: false,
+        message: "Component not found",
+      });
+    }
+
+    res.json({ success: true, component });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const getManifest = async (req, res) => {
+  try {
+    const component = await Component.findById(req.params.id);
+    if (!component) {
+      return res.status(404).json({
+        success: false,
+        message: "Component not found",
+      });
+    }
+
+    let manifest = await ComponentManifest.findOne({
+      component: component._id,
+    });
+
+    if (!manifest) {
+      manifest = await buildManifest(component).catch(() => null);
+    }
+
+    res.json({ success: true, manifest });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };

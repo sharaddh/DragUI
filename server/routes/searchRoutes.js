@@ -1,38 +1,12 @@
 import express from "express";
+import * as searchController from "../controllers/searchController.js";
 
-import * as searchController
-from "../controllers/searchController.js";
+const router = express.Router();
 
-const router =
-  express.Router();
+router.get("/", searchController.search);
+router.get("/search/:query", (req, res, next) => {
+  req.query.q = req.params.query;
+  return searchController.search(req, res, next);
+});
 
-router.get(
-  "/",
-  searchController.search
-);
-router.get(
- "/search/:query",
-
- async(
-  req,
-  res
- )=>{
-
- const components =
- await Component.find({
-  status:"published"
- });
-
- const results =
- searchComponents(
-  components,
-  req.params.query
- );
-
- res.json({
-  success:true,
-  results
- });
-
- });
 export default router;
