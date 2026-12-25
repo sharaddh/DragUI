@@ -1,25 +1,28 @@
 import mongoose from "mongoose";
 
+let connectionPromise = null;
+
 const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(
-      process.env.MONGO_URI || "mongodb://localhost:27017/dragui",
-      {
-        autoIndex: true,
-      }
-    );
+  const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/dragui";
 
-    console.log(
-      `MongoDB Connected: ${conn.connection.host}`
-    );
-  } catch (error) {
-    console.error(
-      "MongoDB Connection Error:",
-      error.message
-    );
+  if (mongoose.connection.readyState === 1) return true;
+  if (connectionPromise) return connectionPromise;
 
-    process.exit(1);
-  }
+  connectionPromise = mongoose
+    .connect(uri, { autoIndex: true, serverSelectionTimeoutMS: 5000 })
+    .then((conn) => {
+      console.log(`MongoDB Connected: ${conn.connection.host}`);
+      return true;
+    })
+    .catch((error) => {
+      console.error("MongoDB Connection Error:", error.message);
+      connectionPromise = null;
+      return false;
+    });
+
+  return connectionPromise;
 };
+
+export const isDbConnected = () => mongoose.connection.readyState === 1;
 
 export default connectDB;

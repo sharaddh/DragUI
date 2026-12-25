@@ -7,7 +7,7 @@ const errorHandler = (
   console.error(err);
 
   return res.status(
-    err.statusCode || 500
+    err.statusCode || err.status || 500
   ).json({
     success: false,
 
