@@ -4,74 +4,131 @@ import {
   Sparkles,
   Users,
   Store,
-  LogOut
+  LogOut,
+  X,
+  Shield,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
-export default function Sidebar() {
-  // Organizing navigation items makes the component much cleaner
-  const navItems = [
-    { name: "Dashboard", path: "/", icon: <LayoutDashboard className="w-5 h-5" /> },
-    { name: "Components", path: "/components", icon: <Boxes className="w-5 h-5" /> },
-    { name: "AI Studio", path: "/ai-studio", icon: <Sparkles className="w-5 h-5" /> },
-    { name: "Marketplace", path: "/marketplace", icon: <Store className="w-5 h-5" /> },
-    { name: "Collaboration", path: "/collaboration", icon: <Users className="w-5 h-5" /> },
-  ];
+const NAV_ITEMS = [
+  { name: "Dashboard", path: "/", icon: LayoutDashboard, end: true },
+  { name: "Components", path: "/components", icon: Boxes },
+  { name: "AI Studio", path: "/ai-studio", icon: Sparkles },
+  { name: "Marketplace", path: "/marketplace", icon: Store },
+  { name: "Collaboration", path: "/collaboration", icon: Users },
+];
+
+export default function Sidebar({ open = false, onClose = () => {} }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
+
+  const displayName = user?.adminId || user?.email || "Admin";
+  const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
-    <aside className="w-72 min-h-screen bg-[#050505]/60 backdrop-blur-3xl border-r border-white/[0.08] flex flex-col font-sans relative z-20">
-      
-      {/* --- Logo Area --- */}
-      <div className="p-8 mb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-white/20 to-white/5 flex items-center justify-center border border-white/10 shadow-[0_0_15px_rgba(255,255,255,0.1)]">
-            <div className="w-3 h-3 rounded-full bg-white animate-pulse" />
-          </div>
-          <h1 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-white to-white/60 tracking-tight">
-            DropUI
-          </h1>
-        </div>
-      </div>
+    <>
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
 
-      {/* --- Navigation Links --- */}
-      <nav className="flex-1 px-4 space-y-2">
-        {navItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-4 py-3.5 rounded-2xl transition-all duration-300 font-medium group ${
-                isActive
-                  ? "bg-white/[0.08] text-white border border-white/[0.08] shadow-[0_4px_20px_rgba(0,0,0,0.2)]"
-                  : "text-white/50 hover:text-white/90 hover:bg-white/[0.03] border border-transparent"
-              }`
-            }
-          >
-            {/* Wrapper to add a subtle glow to the icon when active/hovered */}
-            <div className="transition-transform duration-300 group-hover:scale-110 group-active:scale-95">
-              {item.icon}
-            </div>
-            {item.name}
-          </NavLink>
-        ))}
-      </nav>
-
-      {/* --- Bottom Profile / Settings Area --- */}
-      <div className="p-4 mt-auto">
-        <div className="p-4 rounded-3xl bg-white/[0.02] border border-white/[0.05] flex items-center justify-between group hover:bg-white/[0.04] transition-colors cursor-pointer">
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col border-r border-white/[0.08] bg-[#070709]/95 font-sans backdrop-blur-3xl transition-transform duration-300 lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:translate-x-0 lg:bg-[#050505]/60 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        {/* Logo */}
+        <div className="flex items-center justify-between p-6 pb-4 lg:p-8 lg:pb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500/20 to-blue-500/20 flex items-center justify-center border border-white/10">
-              <span className="text-sm font-bold text-white/80">AD</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-white/20 to-white/5 shadow-[0_0_15px_rgba(255,255,255,0.1)]">
+              <div className="h-3 w-3 animate-pulse rounded-full bg-white" />
             </div>
             <div>
-              <p className="text-sm font-medium text-white/90">Admin</p>
-              <p className="text-xs text-white/40">Workspace</p>
+              <h1 className="bg-gradient-to-r from-white to-white/60 bg-clip-text text-2xl font-bold tracking-tight text-transparent">
+                DropUI
+              </h1>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/30">
+                Admin
+              </p>
             </div>
           </div>
-          <LogOut className="w-4 h-4 text-white/30 group-hover:text-red-400 transition-colors" />
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl p-2 text-white/50 transition hover:bg-white/[0.06] hover:text-white lg:hidden"
+            aria-label="Close navigation"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
-      </div>
 
-    </aside>
+        {/* Navigation */}
+        <nav className="flex-1 space-y-1.5 overflow-y-auto px-4 py-4">
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.end}
+              onClick={onClose}
+              className={({ isActive }) =>
+                `group flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-sm font-medium transition-all duration-300 ${
+                  isActive
+                    ? "border-white/[0.08] bg-white/[0.08] text-white shadow-[0_4px_20px_rgba(0,0,0,0.2)]"
+                    : "border-transparent text-white/50 hover:bg-white/[0.03] hover:text-white/90"
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon
+                    className={`h-5 w-5 shrink-0 transition-transform duration-300 group-hover:scale-110 ${
+                      isActive ? "text-purple-300" : ""
+                    }`}
+                  />
+                  <span>{item.name}</span>
+                  {isActive && (
+                    <span className="ml-auto h-1.5 w-1.5 rounded-full bg-purple-400" />
+                  )}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* Account / Logout */}
+        <div className="border-t border-white/[0.06] p-4">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="group flex w-full items-center gap-3 rounded-3xl border border-white/[0.05] bg-white/[0.02] p-3 text-left transition hover:border-red-500/20 hover:bg-red-500/[0.06]"
+            title="Sign out"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-gradient-to-tr from-purple-500/20 to-blue-500/20">
+              {user ? (
+                <span className="text-xs font-bold text-white/80">{initials}</span>
+              ) : (
+                <Shield className="h-4 w-4 text-white/70" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-white/90">{displayName}</p>
+              <p className="truncate text-xs text-white/40">
+                {user?.role || "Administrator"} · Sign out
+              </p>
+            </div>
+            <LogOut className="h-4 w-4 shrink-0 text-white/30 transition-colors group-hover:text-red-400" />
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }
