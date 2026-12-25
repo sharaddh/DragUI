@@ -1,65 +1,54 @@
 import fs from "fs";
 
-const LOCKFILE =
- "dropui.lock";
+const LOCKFILE = "dropui.lock";
 
-export function readLockfile(){
+const emptyLock = () => ({ components: {}, files: {} });
 
- if(
-  !fs.existsSync(
-   LOCKFILE
-  )
- ){
-
-  return {
-   components:{}
-  };
-
- }
-
- return JSON.parse(
-
-  fs.readFileSync(
-   LOCKFILE,
-   "utf8"
-  )
-
- );
-
+export function getLockfilePath() {
+  return LOCKFILE;
 }
 
-export function saveLockfile(
- data
-){
+export function readLockfile() {
+  if (!fs.existsSync(LOCKFILE)) {
+    return emptyLock();
+  }
 
- fs.writeFileSync(
-
-  LOCKFILE,
-
-  JSON.stringify(
-   data,
-   null,
-   2
-  )
-
- );
-
+  try {
+    const parsed = JSON.parse(fs.readFileSync(LOCKFILE, "utf8"));
+    if (!parsed || typeof parsed !== "object") {
+      throw new Error("not an object");
+    }
+    return {
+      ...parsed,
+      components:
+        parsed.components && typeof parsed.components === "object"
+          ? parsed.components
+          : {},
+      files:
+        parsed.files && typeof parsed.files === "object" ? parsed.files : {},
+    };
+  } catch (error) {
+    throw new Error(`dropui.lock is invalid: ${error.message}. Fix or delete it and reinstall components.`);
+  }
 }
 
-export function addComponent(
- name,
- version
-){
+export function saveLockfile(data) {
+  fs.writeFileSync(LOCKFILE, JSON.stringify(data, null, 2) + "\n");
+}
 
- const lock =
-  readLockfile();
+export function addComponent(name, version, files) {
+  if (!name) throw new Error("Component name is required");
+  const lock = readLockfile();
+  lock.components[name] = version || "1.0.0";
+  if (Array.isArray(files) && files.length) {
+    lock.files[name] = files;
+  }
+  saveLockfile(lock);
+}
 
- lock.components[
-  name
- ] = version;
-
- saveLockfile(
-  lock
- );
-
+export function removeComponent(name) {
+  const lock = readLockfile();
+  delete lock.components[name];
+  if (lock.files) delete lock.files[name];
+  saveLockfile(lock);
 }

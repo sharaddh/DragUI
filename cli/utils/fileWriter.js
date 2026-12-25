@@ -1,38 +1,28 @@
 import fs from "fs-extra";
 import path from "path";
 
-export default async function writeFiles(
+export default async function writeFiles(files = [], componentsDir = "src/components") {
+  const root = path.resolve(componentsDir);
+  await fs.ensureDir(root);
 
- files,
- componentsDir
+  const written = [];
 
-){
+  for (const file of files || []) {
+    if (!file || typeof file.content !== "string" || !file.content.trim()) {
+      continue;
+    }
 
- for (
-  const file
-  of files
- ){
+    const relative = String(file.path || file.name || "component.jsx").replace(/^[/\\]+/, "");
+    const target = path.resolve(root, relative);
 
-  const target =
-   path.join(
+    if (target !== root && !target.startsWith(root + path.sep)) {
+      throw new Error(`Unsafe file path in manifest: ${relative}`);
+    }
 
-    componentsDir,
+    await fs.ensureDir(path.dirname(target));
+    await fs.writeFile(target, file.content, "utf8");
+    written.push(target);
+  }
 
-    file.path
-
-   );
-
-  await fs.ensureDir(
-   path.dirname(
-    target
-   )
-  );
-
-  await fs.writeFile(
-   target,
-   file.content
-  );
-
- }
-
+  return written;
 }
