@@ -1,122 +1,124 @@
 ﻿# DropUI Architecture Overview
 
-This document describes the current codebase architecture and how the repository is organized today.
+This document summarizes how the repository is organized and how the pieces
+fit together.
 
-## Current Workspace Layout
-
-```text
-DropUI/
-├── Client/         # User-facing visual builder app
-├── admin/          # Admin dashboard and registry UI
-├── server/         # Backend API, auth, and project routes
-├── DragUi-cli/     # CLI tool for login and pull workflows
-├── templates/      # Frontend and backend templates
-├── PROJECT_BLUEPRINT.md # Architecture overview
-└── README.md       # Project summary and startup guide
-```
-
-## 1️⃣ Client App
-
-### Purpose
-
-The `Client` app is the main builder experience for users. It hosts the UI where users can log in, manage projects, and work with the visual builder.
-
-### Key Tech
-
-- React 19
-- Vite
-- Tailwind CSS 4
-- React Router
-- Zustand
-- Axios
-- @dnd-kit for drag-and-drop
-
-### What exists today
-
-- login and authentication flows
-- a builder interface
-- CLI login page support
-- project management pages
-
-## 2️⃣ Admin Dashboard
-
-### Purpose
-
-The `admin` app is used by administrators to manage registry data, components, and admin sessions.
-
-### Key Tech
-
-- React 18
-- Vite
-- Axios
-
-### What exists today
-
-- admin login screen
-- admin dashboard UI
-- component creation and listing
-- admin token handling in localStorage
-
-## 3️⃣ Backend Server
-
-### Purpose
-
-The `server` app provides backend services for auth, admin APIs, public components, and project data.
-
-### Key Tech
-
-- Express 5
-- MongoDB / Mongoose
-- JWT for token issuing
-- Passport.js for OAuth
-- express-session
-- CORS
-- Multer for uploads
-
-### Main routes
-
-- `/api/auth` — auth routes for email, Google, and GitHub
-- `/api/project` — project-related APIs
-- `/api/admin-auth` — admin authentication
-- `/api/admin` — admin-only APIs
-- `/api/component` — component registry APIs
-
-## 4️⃣ CLI Tool
-
-### Purpose
-
-The `DragUi-cli` package supports developer interactions outside the browser.
-
-### Current features
-
-- browser-based login flow with localhost callback
-- token capture and storage
-- project pull workflow
-- user identity inspection
-
-### Commands
-
-- `dropui login`
-- `dropui pull <projectId>`
-- `dropui logout`
-- `dropui whoami`
-
-## 5️⃣ Template Storage
-
-### Purpose
-
-The `templates/` directory stores reusable frontend and backend template files that can be used for project generation.
-
-### Current layout
+## Workspace Layout
 
 ```text
-templates/
-├── frontend/
-└── backend/
+DragUI/
+├── Client/              # Visual builder app (React 19 + Vite)
+├── admin/               # Admin dashboard and component registry (React + Vite)
+├── server/              # Express 5 API and services
+├── cli/                 # `dropui-cli` npm package (bin: `dropui`)
+├── ADMIN_SETUP.md       # Admin onboarding and API notes
+├── PROJECT_BLUEPRINT.md # This architecture overview
+└── README.md            # Setup and usage guide
 ```
 
-## Notes on Current Architecture
+## 1. Client (`Client/`)
 
-This blueprint intentionally reflects the workspace as it exists today. It avoids speculative features and instead focuses on the implemented structure, tools, and current repo layout.
+User-facing visual builder.
 
-If you want, I can also update the blueprint with precise route-level and component-level mappings from `server/routes/`, `Client/src/`, and `admin/src/`.
+- **Stack:** React 19, Vite, Tailwind CSS 4, React Router, Zustand, Axios,
+  `@dnd-kit`
+- **Pages/routes:** `/login`, `/auth-success`, `/cli-login`, `/builder`,
+  `/dashboard`, `/projects`, `/profile`, `/settings`, `/theme`
+- **Data flow:** `Client/src/api/index.js` is the shared axios instance. It
+  targets `VITE_API_URL` (default `http://localhost:5000/api`), attaches the
+  stored Bearer token, and redirects to `/login` on `401` while preserving the
+  intended route.
+- **Builder state:** `Client/src/store/useBuilderStore.js` stores the component
+  tree, selection, history/undo, theme, clipboard, and project metadata
+  (`currentProjectId`, `isPublic`, `isMarketplace`). Projects persist their
+  tree in `Project.design` through `POST/PUT /api/projects`.
+- **Built-in components:** `Client/src/DropUi/` holds builtins (Heading, Text,
+  Paragraph, Button, Input, Image, Link, List, Divider, Container, Sidebar, …)
+  and configs used by the sidebar palette and property inspector.
+
+## 2. Admin (`admin/`)
+
+Administration dashboard for the component registry and platform activity.
+
+- **Stack:** React 18, Vite, Tailwind CSS, React Router, Axios, Monaco editor,
+  Recharts, `react-hot-toast`
+- **Routes:** `/login`, `/` (Dashboard), `/components`,
+  `/components/new`, `/components/edit/:id`, `/marketplace`, `/collaboration`,
+  `/ai-studio`
+- **API client:** `admin/src/api/axios.js` sends the `adminToken` as a Bearer
+  token and targets `VITE_API_URL` (default `http://localhost:5000/api`).
+- **Component editor:** fullscreen editor with live preview, code editing,
+  props builder, assets, versions, lock/unlock, publish/archive, and
+  marketplace metadata.
+- **Collaboration:** polls admin-protected `/api/activity` and `/api/presence`.
+
+## 3. Server (`server/`)
+
+Express 5 REST API backed by MongoDB/Mongoose.
+
+- **Entrypoint:** `server/server.js` loads configuration, connects MongoDB,
+  mounts routes, serves Socket.IO, and exposes `/api/health`.
+- **Auth:** JWT Bearer tokens. User tokens carry `userId`; admin tokens carry
+  `adminId`.
+  - `middleware/auth.middleware.js` — user auth
+  - `middleware/adminAuth.js` — admin auth (rejects user tokens and verifies
+    the admin account exists)
+  - `middleware/anyAuth.js` — accepts either user or admin (uploads)
+  - `middleware/optionalAuth.js` — public routes with optional user context
+- **Main route groups:**
+  - `/api/auth` — email auth, profile, notifications, Google/GitHub OAuth
+  - `/api/admin-auth` — admin register/login/profile
+  - `/api/admin` — dashboard metrics
+  - `/api/projects` — project CRUD, save, public marketplace
+  - `/api/components` — admin component CRUD, publish/archive, versions,
+    lock/unlock, health, manifest
+  - `/api/registry` — public registry listing/search/manifests/versions
+  - `/api/cli` — CLI login approval and pull helpers
+  - `/api/marketplace`, `/api/search` — discovery APIs
+  - `/api/upload` — authenticated image upload (8 MB images)
+  - `/api/ai`, `/api/ai-projects` — optional OpenAI helpers
+  - `/api/activity`, `/api/presence` — admin activity/presence
+  - `/api/comments`, `/api/collaboration` — admin comments and project
+    collaborator presence
+- **Models:** `User`, `Admin`, `Project`, `Component`, `ComponentVersion`,
+  `ComponentManifest`, `Comment`, `Notification`, `Workspace`,
+  `RealtimeSession`, `AIProject`, and related analytics/audit documents.
+- **Services:** project/component services, registry search (Fuse.js),
+  analytics, workspaces, recommendations, AI project/frontend/backend
+  generators, manifest and thumbnail helpers, and CLI manifest builder.
+- **Middleware:** Helmet, CORS allowlist, compression, rate limiting, session,
+  Passport, upload (Multer/Cloudinary), and centralized error handling.
+
+## 4. CLI (`cli/`)
+
+Published package: `dropui-cli` (binary: `dropui`, ESM, Node >= 22.13).
+
+- **Entrypoint:** `cli/bin/dropui.js` wires commands with Commander.
+- **Configuration:** `utils/config.js` reads `DROPUI_API_URL`/`DROPUI_API`
+  (default `http://localhost:5000/api`) and `DROPUI_CLIENT_URL` (default
+  `http://localhost:5173`).
+- **Credentials:** `~/.dropui/auth.json` stores `{ token, role }` with `0600`
+  permissions; override the path with `DROPUI_AUTH_FILE`.
+- **Login:** email/password, OAuth via a loopback callback server, or a pasted
+  token. Admin login stores an admin-role token for admin-only commands.
+- **Projects:** `projects` lists owned projects; `pull` exports
+  `design.json`, a standalone `index.html`, `Component.jsx` (when renderable),
+  and a README.
+- **Registry workflow:** `init`, `search`, `add`, `list`, `update`, `remove`,
+  `publish`, `sync`, `validate`, `doctor`, and `workspace list/generate`.
+- **Publish checks:** `npm run check` syntax-checks all source files;
+  `prepublishOnly` runs it automatically.
+
+## Data Flow Summary
+
+1. The Client logs in through `/api/auth`, stores the JWT, and calls
+   `/api/projects` (save loads/stores `design` and visibility metadata).
+2. Admin users authenticate through `/api/admin-auth` and manage components
+   via `/api/components`; the public registry reads safe published data
+   through `/api/registry`.
+3. The CLI authenticates against the same API, pulls projects from
+   `/api/projects`, and installs/publishes registry components using the
+   stored role-appropriate token.
+4. Optional services (OAuth, Cloudinary uploads, OpenAI helpers, Redis-backed
+   features) are configured through environment variables and degrade
+   gracefully when unset.
