@@ -1,95 +1,143 @@
 import express from "express";
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import User from "../models/user.js";
-
-const router = express.Router();
 import passport from "../config/Passport.js";
 
+import authMiddleware from "../middleware/auth.middleware.js";
+import { authLimiter } from "../middleware/rateLimiter.js";
+import * as authController from "../controllers/authController.js";
 
+const router = express.Router();
 
-// ================= EMAIL LOGIN =================
-router.post("/login", async (req, res) => {
-  const { email, password } = req.body;
+const clientUrl = () =>
+  (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "");
 
-  let user = await User.findOne({ email });
-
-  if (!user) {
-    // 🔥 AUTO REGISTER
-    const hashed = await bcrypt.hash(password, 10);
-    user = await User.create({ email, password: hashed });
+// Only redirect back to origins we own. Prevents open redirects.
+const allowedOrigins = () => {
+  const origins = new Set();
+  for (const value of [
+    process.env.CLIENT_URL,
+    process.env.ADMIN_URL,
+    ...(process.env.OAUTH_ALLOWED_ORIGINS || "").split(","),
+  ]) {
+    if (!value) continue;
+    try {
+      origins.add(new URL(value.trim()).origin);
+    } catch {
+      // ignore malformed configured URLs
+    }
   }
+  if (origins.size === 0) origins.add("http://localhost:5173");
+  return origins;
+};
 
-  const isMatch = await bcrypt.compare(password, user.password);
+const isLoopbackRedirect = (url) =>
+  url.protocol === "http:" &&
+  ["127.0.0.1", "localhost", "[::1]", "::1"].includes(url.hostname);
 
-  if (!isMatch) return res.status(400).json("Invalid password");
-
-  const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET);
-
-  res.json({ token });
-});
-
-
-// ================= GOOGLE =================
-router.get("/user/google", passport.authenticate("google", {
-  scope: ["profile", "email"],
-}));
-
-router.get(
-  "/user/google/callback",
-  passport.authenticate("google", { session: false }),
-  (req, res) => {
-    const token = jwt.sign(
-      { userId: req.user._id },
-      process.env.JWT_SECRET
-    );
-
-    res.redirect(`http://localhost:5173/auth-success?token=${token}`);
+const safeRedirect = (target) => {
+  if (!target || typeof target !== "string") return null;
+  try {
+    const url = new URL(target);
+    if (!allowedOrigins().has(url.origin) && !isLoopbackRedirect(url)) return null;
+    return url;
+  } catch {
+    return null;
   }
-);
+};
 
-router.get(
-  "/google",
+const issueOAuthToken = (user) => {
+  if (!user?._id) return null;
+  return jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
+    expiresIn: "7d",
+  });
+};
+
+const finishOAuth = (req, res) => {
+  const token = issueOAuthToken(req.user);
+  if (!token) {
+    return res.redirect(`${clientUrl()}/login?error=oauth_failed`);
+  }
+  const target =
+    safeRedirect(req.session?.oauthRedirect) ||
+    safeRedirect(req.query.state) ||
+    new URL("/auth-success", clientUrl());
+  if (target.pathname !== "/auth-success") {
+    target.pathname = "/auth-success";
+  }
+  target.searchParams.set("token", token);
+  delete req.session?.oauthRedirect;
+  res.redirect(target.toString());
+};
+
+import { oauthProviders } from "../config/Passport.js";
+
+const requireProvider = (provider) => (req, res, next) => {
+  if (!oauthProviders[provider]) {
+    return res.status(503).json({
+      success: false,
+      message: `${provider} OAuth is not configured on this server`,
+    });
+  }
+  next();
+};
+
+const startOAuth = (provider, scope) => [
+  requireProvider(provider),
   (req, res, next) => {
-    const redirect = req.query.redirect;
-    req.session.redirect = redirect;
+    const redirect = safeRedirect(req.query.redirect);
+    if (redirect && req.session) {
+      req.session.oauthRedirect = redirect.toString();
+    }
     next();
   },
-  passport.authenticate("google", { scope: ["profile", "email"] })
+  passport.authenticate(provider, { scope, session: false }),
+];
+
+// ---------- Email auth ----------
+router.post("/register", authLimiter, authController.register);
+router.post("/login", authLimiter, authController.login);
+
+// ---------- Account ----------
+router.get("/profile", authMiddleware, authController.getProfile);
+router.put("/profile", authMiddleware, authController.updateProfile);
+router.post("/change-password", authMiddleware, authController.changePassword);
+
+// ---------- Notifications ----------
+router.get("/notifications", authMiddleware, authController.getNotifications);
+router.patch(
+  "/notifications/mark-all-read",
+  authMiddleware,
+  authController.markAllNotificationsRead
 );
+router.post(
+  "/notifications/mark-all-read",
+  authMiddleware,
+  authController.markAllNotificationsRead
+);
+
+// ---------- Google ----------
+router.get("/google", ...startOAuth("google", ["profile", "email"]));
+router.get("/user/google", ...startOAuth("google", ["profile", "email"]));
 router.get(
   "/google/callback",
+  requireProvider("google"),
   passport.authenticate("google", { session: false }),
-  (req, res) => {
-    const token = jwt.sign(
-      { userId: req.user._id },
-      process.env.JWT_SECRET
-    );
-
-    const redirect = req.query.redirect || req.session?.redirect;
-
-    if (redirect) {
-      return res.redirect(`${redirect}?token=${token}`);
-    }
-
-    res.redirect(`http://localhost:5173/auth-success?token=${token}`);
-  }
+  finishOAuth
+);
+router.get(
+  "/user/google/callback",
+  requireProvider("google"),
+  passport.authenticate("google", { session: false }),
+  finishOAuth
 );
 
-// ================= GITHUB =================
-router.get("/github", passport.authenticate("github", { scope: ["user:email"] }));
-
+// ---------- GitHub ----------
+router.get("/github", ...startOAuth("github", ["user:email"]));
 router.get(
   "/github/callback",
+  requireProvider("github"),
   passport.authenticate("github", { session: false }),
-  (req, res) => {
-    const token = jwt.sign(
-      { userId: req.user._id },
-      process.env.JWT_SECRET
-    );
-
-    res.redirect(`http://localhost:5173/auth-success?token=${token}`);
-  }
+  finishOAuth
 );
 
 export default router;
