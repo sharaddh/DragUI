@@ -1,0 +1,35 @@
+.app-sidebar {
+  display:flex;flex-direction:column;flex:none;width:228px;position:sticky;top:0;
+  height:100dvh;padding:0 13px;overflow:hidden;border-right:1px solid var(--ui-line);
+  background:var(--ui-card);transition:width .26s cubic-bezier(.3,.75,.2,1);
+}
+.nav-brand,.workspace-bar,.nav-account,.nav-account a,.app-nav {display:flex;align-items:center;gap:10px}
+.nav-brand,.workspace-bar {height:62px;flex:none}
+.nav-brand {padding:0 6px;justify-content:space-between}
+.app-sidebar nav {display:flex;flex-direction:column;flex:1;gap:4px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.app-nav {flex:none;white-space:nowrap;height:39px;border-radius:9px;padding:0 12px;color:var(--ui-muted);font-size:13px;font-weight:500}
+.app-nav svg {flex:none;stroke-width:1.8}
+.app-nav:hover,.nav-account a:hover {background:var(--ui-soft);color:var(--ui-ink)}
+.app-nav.active {color:var(--ui-accent);background:var(--ui-accent-soft);font-weight:600}
+.app-nav.start-design {margin:12px 0 16px;background:var(--ui-ink);color:var(--ui-bg)}
+.app-nav.start-design:hover {transform:translateY(-1px);box-shadow:var(--ui-shadow-lg)}
+[data-mode=dark] .app-nav.start-design {background:#603bbb;color:#fff}
+[data-mode=dark] .app-nav.start-design:hover {background:#7145d5}
+.nav-secondary {margin-top:auto;padding:20px 0 12px;display:grid;gap:3px}
+.nav-account {padding:12px 0;border-top:1px solid var(--ui-line);gap:4px}
+.nav-account a {flex:1;min-width:0;font-size:13px;font-weight:600;padding:5px;border-radius:10px}
+.account-name,.account-name small {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.account-name small {display:block;color:var(--ui-muted);font-weight:400;font-size:11px}
+.app-sidebar :focus-visible {outline-offset:-2px}
+.workspace-bar {position:sticky;top:0;z-index:30;padding:0 24px;border-bottom:1px solid var(--ui-line);background:color-mix(in srgb,var(--ui-bg) 89%,transparent);backdrop-filter:blur(16px)}
+.bar-title {font-size:13px;font-weight:600;border-left:1px solid var(--ui-line);padding-left:16px}
+.collapsed {width:68px}
+.collapsed :is(.app-nav span,.nav-brand a>span+span,.account-name) {opacity:0;width:0;overflow:hidden}
+.collapsed .nav-account {flex-direction:column}
+.collapsed .nav-account a {flex:none;gap:0}
+.nav-dialog {margin:0;border:none;background:var(--ui-card);color:var(--ui-ink);max-height:100dvh;max-width:88vw}
+.nav-dialog::backdrop {background:#06060a85;backdrop-filter:blur(4px)}
+.nav-dialog[open] {animation:show-menu .22s ease-out}
+.nav-dialog .app-sidebar {width:min(270px,88vw)}
+@keyframes show-menu {from{transform:translateX(-100%)}}
+@media(max-width:1023px){aside.app-sidebar{display:none}.workspace-bar{height:54px;padding:0 14px}}
