@@ -1,13 +1,7 @@
-import axios from "axios";
+import API from "./index";
 
-const API = "http://localhost:5000/api";
+export const getComponents = () => API.get("/registry");
 
+export const createComponent = (data) => API.post("/components", data);
 
-// Create a component (send only props and template reference)
-export const createComponent = (data, token) =>
-  axios.post(`${API}/admin/components/create`, data, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-export const getComponents = () =>
-  axios.get(`${API}/component/all`);
+export const getComponent = (id) => API.get(`/components/${id}`);
