@@ -2,6 +2,7 @@ import { Server }
 from "socket.io";
 
 import jwt from "jsonwebtoken";
+import { getCorsOrigins } from "../config/corsOrigins.js";
 
 import registerBuilderEvents
 from "./builderEvents.js";
@@ -19,14 +20,6 @@ from "./comments.js";
 
 let io;
 
-// Same origins as the Express app - no wildcard in production paths
-const allowedOrigins = [
-  process.env.CLIENT_URL,
-  process.env.ADMIN_URL,
-  "http://localhost:5173",
-  "http://localhost:3001",
-].filter(Boolean);
-
 export const initializeSocket =
 (server)=>{
 
@@ -34,7 +27,7 @@ export const initializeSocket =
   server,
   {
    cors:{
-    origin: allowedOrigins,
+     origin: getCorsOrigins(),
     methods:[
      "GET",
      "POST"

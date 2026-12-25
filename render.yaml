@@ -15,9 +15,9 @@ services:
       - key: MONGO_URI
         sync: false
       - key: CLIENT_URL
-        sync: false
+        value: https://dropuistudio.onrender.com
       - key: ADMIN_URL
-        sync: false
+        value: https://dropui-admin.onrender.com
       - key: JWT_SECRET
         generateValue: true
       - key: SESSION_SECRET
@@ -26,7 +26,7 @@ services:
         generateValue: true
 
   - type: web
-    name: dropui-studio
+    name: dropuistudio
     runtime: static
     rootDir: Client
     buildCommand: npm ci --include=dev && VITE_API_URL="${API_ORIGIN}/api" npm run build

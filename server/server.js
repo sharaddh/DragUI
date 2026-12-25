@@ -12,6 +12,7 @@ import morgan from "morgan";
 
 import passport from "./config/Passport.js";
 import connectDB from "./config/db.js";
+import { getCorsOrigins } from "./config/corsOrigins.js";
 import { initializeSocket } from "./socket/index.js";
 import errorHandler from "./middleware/errorHandler.js";
 import { apiLimiter } from "./middleware/rateLimiter.js";
@@ -42,49 +43,6 @@ import activityRoutes from "./routes/activityRoutes.js";
 const app = express();
 const production = process.env.NODE_ENV === "production";
 
-const configuredOrigins = () =>
-  [
-    process.env.CLIENT_URL || "http://localhost:5173",
-    process.env.ADMIN_URL || "http://localhost:3001",
-    ...(process.env.CORS_ORIGINS || "").split(","),
-  ]
-    .map((value) => value.trim())
-    .filter(Boolean);
-
-const allowedOrigins = () => {
-  const origins = new Set();
-
-  const addOrigin = (value) => {
-    try {
-      const url = new URL(value);
-      origins.add(url.origin);
-      // Treat localhost and its loopback IP as the same dev origin.
-      if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
-        const alias = new URL(url.origin);
-        alias.hostname = url.hostname === "localhost" ? "127.0.0.1" : "localhost";
-        origins.add(alias.origin);
-      }
-    } catch {
-      // ignore invalid values
-    }
-  };
-
-  for (const value of configuredOrigins()) addOrigin(value);
-
-  if (!production) {
-    // Vite dev servers can pick a different port if the default is busy.
-    for (const value of [
-      "http://localhost:5173",
-      "http://localhost:5174",
-      "http://localhost:3000",
-      "http://localhost:3001",
-    ]) {
-      addOrigin(value);
-    }
-  }
-  return origins;
-};
-
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -95,12 +53,12 @@ app.set("trust proxy", 1);
 app.use(compression());
 app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 
+const allowedOrigins = new Set(getCorsOrigins());
 app.use(
   cors({
     origin(origin, callback) {
       if (!origin) return callback(null, true);
-      if (allowedOrigins().has(origin)) return callback(null, true);
-      return callback(new Error(`Origin ${origin} is not allowed by CORS`));
+      return callback(null, allowedOrigins.has(origin));
     },
     credentials: true,
   })

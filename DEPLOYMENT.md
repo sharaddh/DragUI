@@ -9,13 +9,13 @@
    `127.0.0.1`. Move any local data you want online in a separate migration.
 2. In [Render](https://dashboard.render.com/), choose **New → Blueprint** and
    connect `sharaddh/DragUI` on `main`. The `render.yaml` file creates a free
-   Node API and two static sites. Provide:
+   Node API and two static sites. Enter `MONGO_URI` during setup:
 
    | Variable | Value |
    | --- | --- |
    | `MONGO_URI` | Hosted MongoDB connection string |
-   | `CLIENT_URL` | Studio site origin, e.g. `https://dropui-studio.onrender.com` |
-   | `ADMIN_URL` | Admin site origin, e.g. `https://dropui-admin.onrender.com` |
+   | `CLIENT_URL` | Defaults to `https://dropuistudio.onrender.com` in the Blueprint |
+   | `ADMIN_URL` | Defaults to `https://dropui-admin.onrender.com` in the Blueprint |
 
    Use the URLs shown by Render if it adds a suffix. The static builds get
    the API URL from the Blueprint automatically. The API generates separate
