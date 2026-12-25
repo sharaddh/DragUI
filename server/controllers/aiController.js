@@ -1,210 +1,170 @@
-import openai from "../services/aiService.js";
+import openai, { isAIConfigured } from "../services/aiService.js";
 
-export const generateComponent =
-async (req, res) => {
+const MODEL = () => process.env.OPENAI_MODEL || "gpt-4.1-mini";
 
- try {
+const stripCodeFence = (text) =>
+  String(text || "")
+    .trim()
+    .replace(/^```(?:json|jsx|js|javascript|tsx|ts)?\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
 
-  const { prompt } = req.body;
-
-  if (!prompt) {
-
-   return res.status(400).json({
-    success: false,
-    message: "Prompt is required"
-   });
-
+const parseGeneratedComponent = (raw) => {
+  const cleaned = stripCodeFence(raw);
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (parsed && typeof parsed === "object") {
+      return {
+        name: typeof parsed.name === "string" && parsed.name.trim()
+          ? parsed.name.trim()
+          : "GeneratedComponent",
+        code: typeof parsed.code === "string" ? parsed.code : "",
+        props: Array.isArray(parsed.props) ? parsed.props : [],
+      };
+    }
+  } catch {
+    // Model may have returned raw JSX instead of JSON.
   }
 
-  const response =
-   await openai.chat.completions.create({
-
-    model: "gpt-4.1",
-
-    messages: [
-
-     {
-      role: "system",
-
-      content: `
-Generate a production-ready React component.
-
-Return ONLY valid JSON:
-
-{
-  "name":"",
-  "code":"",
-  "props":[]
-}
-`
-     },
-
-     {
-      role: "user",
-      content: prompt
-     }
-
-    ]
-
-   });
-
-  res.json({
-
-   success: true,
-
-   data:
-    response
-     .choices[0]
-     .message
-     .content
-
-  });
-
- } catch (error) {
-
-  res.status(500).json({
-
-   success: false,
-
-   message:
-    error.message
-
-  });
-
- }
-
+  const nameMatch = cleaned.match(/(?:export\s+default\s+function|function|const)\s+([A-Z][A-Za-z0-9_]*)/);
+  return {
+    name: nameMatch?.[1] || "GeneratedComponent",
+    code: cleaned,
+    props: [],
+  };
 };
 
-export const improveComponent =
-async (req, res) => {
-
- try {
-
-  const {
-   code,
-   instruction
-  } = req.body;
-
-  const response =
-   await openai.chat.completions.create({
-
-    model: "gpt-4.1",
-
-    messages: [
-
-     {
-      role: "system",
-
-      content:
-       "Improve the provided React component and return only the updated code."
-     },
-
-     {
-      role: "user",
-
-      content: `
-Instruction:
-${instruction}
-
-Component:
-${code}
-`
-     }
-
-    ]
-
-   });
-
-  res.json({
-
-   success: true,
-
-   code:
-    response
-     .choices[0]
-     .message
-     .content
-
+const handleError = (res, error) => {
+  const status = error.statusCode || error.status || 500;
+  res.status(status).json({
+    success: false,
+    message: error.message || "AI request failed",
   });
-
- } catch (error) {
-
-  res.status(500).json({
-
-   success: false,
-
-   message:
-    error.message
-
-  });
-
- }
-
 };
 
-export const generateDocs =
-async (req, res) => {
+export const generateComponent = async (req, res) => {
+  try {
+    if (!isAIConfigured()) {
+      return res.status(503).json({
+        success: false,
+        message: "AI is not configured on this server. Set OPENAI_API_KEY in server/.env.",
+      });
+    }
 
- try {
+    const { prompt } = req.body || {};
+    if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Prompt is required",
+      });
+    }
 
-  const {
-   componentName,
-   code
-  } = req.body;
+    const response = await openai.chat.completions.create({
+      model: MODEL(),
+      messages: [
+        {
+          role: "system",
+          content: `You are a senior React engineer for DropUI.
+Generate a production-ready, self-contained React function component styled with Tailwind CSS.
+Use functional React hooks only and do not import local files.
+Return ONLY valid JSON with this exact shape (no markdown fences, no commentary):
+{"name":"PascalCaseComponentName","code":"export default function Name() { ... }","props":[{"name":"label","label":"Label","type":"text","defaultValue":"Hello"}]}`,
+        },
+        { role: "user", content: prompt.trim() },
+      ],
+      temperature: 0.4,
+    });
 
-  const response =
-   await openai.chat.completions.create({
+    const raw = response.choices?.[0]?.message?.content || "";
+    const component = parseGeneratedComponent(raw);
 
-    model: "gpt-4.1",
+    if (!component.code) {
+      return res.status(502).json({
+        success: false,
+        message: "The AI response did not contain component code. Please try again.",
+        data: raw,
+      });
+    }
 
-    messages: [
+    res.json({
+      success: true,
+      data: raw,
+      component,
+    });
+  } catch (error) {
+    handleError(res, error);
+  }
+};
 
-     {
-      role: "system",
+export const improveComponent = async (req, res) => {
+  try {
+    if (!isAIConfigured()) {
+      return res.status(503).json({
+        success: false,
+        message: "AI is not configured on this server. Set OPENAI_API_KEY in server/.env.",
+      });
+    }
 
-      content:
-       "Generate markdown documentation for a React component."
-     },
+    const { code, instruction } = req.body || {};
+    if (!code) {
+      return res.status(400).json({ success: false, message: "Component code is required" });
+    }
 
-     {
-      role: "user",
+    const response = await openai.chat.completions.create({
+      model: MODEL(),
+      messages: [
+        {
+          role: "system",
+          content:
+            "Improve the provided React component. Return only the updated JSX/TSX code with no markdown fences or explanation.",
+        },
+        {
+          role: "user",
+          content: `Instruction:\n${instruction || "Improve quality, accessibility, and styling."}\n\nComponent:\n${code}`,
+        },
+      ],
+      temperature: 0.3,
+    });
 
-      content: `
-Component:
-${componentName}
+    const raw = response.choices?.[0]?.message?.content || "";
+    res.json({ success: true, code: stripCodeFence(raw), data: raw });
+  } catch (error) {
+    handleError(res, error);
+  }
+};
 
-Code:
-${code}
-`
-     }
+export const generateDocs = async (req, res) => {
+  try {
+    if (!isAIConfigured()) {
+      return res.status(503).json({
+        success: false,
+        message: "AI is not configured on this server. Set OPENAI_API_KEY in server/.env.",
+      });
+    }
 
-    ]
+    const { componentName, code } = req.body || {};
+    if (!code) {
+      return res.status(400).json({ success: false, message: "Component code is required" });
+    }
 
-   });
+    const response = await openai.chat.completions.create({
+      model: MODEL(),
+      messages: [
+        {
+          role: "system",
+          content: "Generate concise markdown documentation for a React component.",
+        },
+        {
+          role: "user",
+          content: `Component: ${componentName || "Component"}\n\nCode:\n${code}`,
+        },
+      ],
+      temperature: 0.3,
+    });
 
-  res.json({
-
-   success: true,
-
-   docs:
-    response
-     .choices[0]
-     .message
-     .content
-
-  });
-
- } catch (error) {
-
-  res.status(500).json({
-
-   success: false,
-
-   message:
-    error.message
-
-  });
-
- }
-
+    const docs = response.choices?.[0]?.message?.content || "";
+    res.json({ success: true, docs });
+  } catch (error) {
+    handleError(res, error);
+  }
 };
