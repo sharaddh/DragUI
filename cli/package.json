@@ -1,18 +1,49 @@
 {
-  "name": "Dropui-cli",
+  "name": "dropui-cli",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "type": "commonjs",
+  "description": "Command line tool for DropUI — log in, pull visual projects as code, and manage registry components.",
+  "type": "module",
   "bin": {
-    "cli": "./bin/dropui.js"
+    "dropui": "./bin/dropui.js"
   },
+  "files": [
+    "bin",
+    "commands",
+    "services",
+    "utils",
+    "scripts",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "check": "node scripts/check.mjs",
+    "prepublishOnly": "npm run check",
+    "test": "npm run check"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "dropui",
+    "cli",
+    "ui-builder",
+    "drag-and-drop",
+    "react",
+    "components",
+    "registry",
+    "scaffold"
+  ],
+  "author": "DropUI",
+  "license": "MIT",
+  "homepage": "https://github.com/sharadhkr/DragUI#readme",
+  "bugs": {
+    "url": "https://github.com/sharadhkr/DragUI/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sharadhkr/DragUI.git",
+    "directory": "cli"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "dependencies": {
     "axios": "^1.17.0",
     "chalk": "^5.6.2",
