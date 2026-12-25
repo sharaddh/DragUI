@@ -1,23 +1,10 @@
-import express
-from "express";
+import express from "express";
+import adminAuth from "../middleware/adminAuth.js";
+import { createComment, getComments } from "../controllers/commentController.js";
 
-import {
- createComment,
- getComments
-}
-from "../controllers/commentController.js";
+const router = express.Router();
 
-const router =
- express.Router();
-
-router.post(
- "/",
- createComment
-);
-
-router.get(
- "/:id",
- getComments
-);
+router.post("/", adminAuth, createComment);
+router.get("/:id", adminAuth, getComments);
 
 export default router;

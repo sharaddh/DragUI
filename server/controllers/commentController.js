@@ -1,46 +1,80 @@
-import Comment
-from "../models/Comment.js";
+import Comment from "../models/Comment.js";
 
-export const createComment =
-async(req,res)=>{
+const MAX_COMPONENT_ID = 200;
+const MAX_MESSAGE = 2000;
 
- try{
+export const createComment = async (req, res) => {
+  try {
+    const rawComponentId = req.body?.componentId;
+    const rawMessage = req.body?.message;
+    const rawLine = req.body?.line;
 
-  const comment =
-   await Comment.create(
-    req.body
-   );
+    const componentId =
+      typeof rawComponentId === "string" ? rawComponentId.trim() : "";
 
-  res.json({
-   success:true,
-   comment
-  });
+    if (!componentId || componentId.length > MAX_COMPONENT_ID) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid componentId is required",
+      });
+    }
 
- }catch(error){
+    const message = typeof rawMessage === "string" ? rawMessage.trim() : "";
+    if (!message || message.length > MAX_MESSAGE) {
+      return res.status(400).json({
+        success: false,
+        message: `message is required and must be at most ${MAX_MESSAGE} characters`,
+      });
+    }
 
-  res.status(500).json({
-   message:
-    error.message
-  });
+    const line = Number(rawLine);
+    if (rawLine !== undefined && rawLine !== null && rawLine !== "" && !Number.isFinite(line)) {
+      return res.status(400).json({
+        success: false,
+        message: "line must be a number",
+      });
+    }
 
- }
+    const comment = await Comment.create({
+      componentId,
+      message,
+      ...(Number.isFinite(line) ? { line } : {}),
+      author: req.adminId,
+    });
 
+    return res.status(201).json({
+      success: true,
+      comment,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
 };
 
-export const getComments =
-async(req,res)=>{
+export const getComments = async (req, res) => {
+  try {
+    const componentId = String(req.params.id || "").trim();
 
- const comments =
-  await Comment.find({
+    if (!componentId) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid component id is required",
+      });
+    }
 
-   componentId:
-    req.params.id
+    const comments = await Comment.find({ componentId }).sort({ createdAt: 1 });
 
-  });
-
- res.json({
-  success:true,
-  comments
- });
-
+    return res.json({
+      success: true,
+      comments,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
 };
