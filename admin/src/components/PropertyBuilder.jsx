@@ -1,185 +1,158 @@
 import { Plus, Trash2 } from "lucide-react";
 
-export default function PropertyBuilder({
-  propsData,
-  setPropsData,
-}) {
+const PROP_TYPES = [
+  { value: "text", label: "Text" },
+  { value: "number", label: "Number" },
+  { value: "boolean", label: "Boolean" },
+  { value: "color", label: "Color" },
+  { value: "select", label: "Select" },
+  { value: "url", label: "URL" },
+  { value: "image", label: "Image" },
+];
+
+const normalizeProp = (prop = {}) => ({
+  name: prop.name || "",
+  label: prop.label || "",
+  type: PROP_TYPES.some((t) => t.value === prop.type) ? prop.type : "text",
+  defaultValue:
+    prop.defaultValue !== undefined
+      ? prop.defaultValue
+      : prop.default !== undefined
+        ? prop.default
+        : "",
+  required: Boolean(prop.required),
+  options: Array.isArray(prop.options) ? prop.options : [],
+});
+
+export default function PropertyBuilder({ propsData = [], setPropsData }) {
+  const props = propsData.map(normalizeProp);
 
   const addProp = () => {
-
     setPropsData([
-      ...propsData,
+      ...props,
       {
         name: "",
-        type: "string",
-        default: "",
+        label: "",
+        type: "text",
+        defaultValue: "",
         required: false,
         options: [],
       },
     ]);
-
   };
 
-  const updateProp = (
-    index,
-    field,
-    value
-  ) => {
-
-    const updated = [...propsData];
-
-    updated[index][field] =
-      value;
-
-    setPropsData(updated);
-
+  const updateProp = (index, field, value) => {
+    setPropsData(props.map((prop, i) => (i === index ? { ...prop, [field]: value } : prop)));
   };
 
-  const removeProp = (
-    index
-  ) => {
-
-    setPropsData(
-      propsData.filter(
-        (_, i) =>
-          i !== index
-      )
-    );
-
+  const removeProp = (index) => {
+    setPropsData(props.filter((_, i) => i !== index));
   };
 
   return (
-
     <div className="space-y-4">
-
-      <div className="flex justify-between items-center">
-
-        <h2 className="font-semibold">
-          Properties
-        </h2>
-
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-semibold text-white/90">Properties</h2>
+          <p className="mt-0.5 text-xs text-white/35">Define the props consumers can pass.</p>
+        </div>
         <button
+          type="button"
           onClick={addProp}
-          className="
-          px-3 py-2
-          bg-black
-          text-white
-          rounded-lg
-          flex gap-2
-          "
+          className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-black transition hover:bg-zinc-200"
         >
-          <Plus size={16}/>
-          Add
+          <Plus className="h-3.5 w-3.5" />
+          Add Prop
         </button>
-
       </div>
 
-      {propsData.map(
-        (prop, index) => (
-
-          <div
-            key={index}
-            className="
-            border
-            rounded-xl
-            p-3
-            space-y-2
-            "
-          >
-
-            <input
-              value={prop.name}
-              placeholder="Property Name"
-              onChange={(e)=>
-                updateProp(
-                  index,
-                  "name",
-                  e.target.value
-                )
-              }
-              className="
-              w-full
-              border
-              p-2
-              rounded
-              "
-            />
-
-            <select
-              value={prop.type}
-              onChange={(e)=>
-                updateProp(
-                  index,
-                  "type",
-                  e.target.value
-                )
-              }
-              className="
-              w-full
-              border
-              p-2
-              rounded
-              "
+      {props.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.015] px-4 py-6 text-center text-xs text-white/35">
+          No custom props yet. Add one to make this component configurable.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {props.map((prop, index) => (
+            <div
+              key={index}
+              className="space-y-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3"
             >
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={prop.name}
+                  placeholder="Prop name"
+                  onChange={(e) => updateProp(index, "name", e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.06] bg-[#070709] px-3 py-2 text-xs text-white placeholder-white/25 focus:border-purple-500/40 focus:outline-none"
+                />
+                <input
+                  value={prop.label}
+                  placeholder="Display label"
+                  onChange={(e) => updateProp(index, "label", e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.06] bg-[#070709] px-3 py-2 text-xs text-white placeholder-white/25 focus:border-purple-500/40 focus:outline-none"
+                />
+              </div>
 
-              <option value="string">
-                String
-              </option>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={prop.type}
+                  onChange={(e) => updateProp(index, "type", e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.06] bg-[#070709] px-3 py-2 text-xs text-white focus:border-purple-500/40 focus:outline-none"
+                >
+                  {PROP_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={prop.defaultValue ?? ""}
+                  placeholder="Default value"
+                  onChange={(e) => updateProp(index, "defaultValue", e.target.value)}
+                  className="w-full rounded-xl border border-white/[0.06] bg-[#070709] px-3 py-2 text-xs text-white placeholder-white/25 focus:border-purple-500/40 focus:outline-none"
+                />
+              </div>
 
-              <option value="number">
-                Number
-              </option>
+              {prop.type === "select" && (
+                <input
+                  value={prop.options.join(", ")}
+                  placeholder="Options (comma separated)"
+                  onChange={(e) =>
+                    updateProp(
+                      index,
+                      "options",
+                      e.target.value
+                        .split(",")
+                        .map((item) => item.trim())
+                        .filter(Boolean)
+                    )
+                  }
+                  className="w-full rounded-xl border border-white/[0.06] bg-[#070709] px-3 py-2 text-xs text-white placeholder-white/25 focus:border-purple-500/40 focus:outline-none"
+                />
+              )}
 
-              <option value="boolean">
-                Boolean
-              </option>
-
-              <option value="color">
-                Color
-              </option>
-
-              <option value="select">
-                Select
-              </option>
-
-            </select>
-
-            <input
-              value={prop.default}
-              placeholder="Default"
-              onChange={(e)=>
-                updateProp(
-                  index,
-                  "default",
-                  e.target.value
-                )
-              }
-              className="
-              w-full
-              border
-              p-2
-              rounded
-              "
-            />
-
-            <button
-              onClick={() =>
-                removeProp(index)
-              }
-              className="
-              text-red-500
-              "
-            >
-              <Trash2 size={16}/>
-            </button>
-
-          </div>
-
-        )
+              <div className="flex items-center justify-between">
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-white/50">
+                  <input
+                    type="checkbox"
+                    checked={prop.required}
+                    onChange={(e) => updateProp(index, "required", e.target.checked)}
+                    className="accent-purple-500"
+                  />
+                  Required
+                </label>
+                <button
+                  type="button"
+                  onClick={() => removeProp(index)}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-red-400/70 transition hover:bg-red-500/10 hover:text-red-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Remove
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
-
     </div>
-
   );
-
 }
