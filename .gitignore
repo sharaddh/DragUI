@@ -1,1 +1,29 @@
+# Environment & secrets
 .env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output
+dist/
+build/
+**/dist/
+**/build/
+.vite/
+
+# Runtime & logs
+*.log
+npm-debug.log*
+.DS_Store
+coverage/
+.dropui/
+server/templates/
+pulled-out/
+smoke-test-project/
+cli/node_modules/
