@@ -1,273 +1,181 @@
-// import { useState } from "react";
-// import { DndContext, DragOverlay, PointerSensor, MouseSensor, useSensor, useSensors } from "@dnd-kit/core";
-// import Navbar from "../components/Navbar";
-// import Sidebar from "../components/Sidebar";
-// import Canvas from "../components/Canvas";
-// import PropertiesPanelAdvanced from "../components/PropertiesPanelAdvanced";
-// import SaveButton from "../components/SaveButton";
-// import { useBuilderStore } from "../store/useBuilderStore";
-
-// export default function Builder() {
-//   const addComponent = useBuilderStore((s) => s.addComponent);
-//   const undo = useBuilderStore((s) => s.undo);
-//   const redo = useBuilderStore((s) => s.redo);
-//   const tree = useBuilderStore((s) => s.tree);
-//   const [projectName, setProjectName] = useState("My Project");
-//   const [activeDrag, setActiveDrag] = useState(null);
-  
-//   // Configure sensors for drag detection
-//   const sensors = useSensors(
-//     useSensor(PointerSensor, {
-//       activationConstraint: {
-//         distance: 8,
-//       },
-//     }),
-//     useSensor(MouseSensor, {
-//       activationConstraint: {
-//         distance: 8,
-//       },
-//     })
-//   );
-
-//   const handleDragStart = ({ active }) => {
-//     const payload = active.data?.current || active.data || null;
-//     setActiveDrag(payload);
-//   };
-
-//   const handleDragEnd = ({ active, over }) => {
-//     setActiveDrag(null);
-
-//     const payload = active.data?.current || active.data;
-//     const fallbackType = active.id?.startsWith("tool-") ? active.id.split("tool-")[1].split("-")[0] : null;
-//     const type = payload?.type || fallbackType;
-//     const props = payload?.props || {};
-
-//     const parentId = over?.id === "canvas" ? "root" : over?.id || "root";
-
-//     // drag ended; payload determines what to add
-
-//     if (!type) return;
-
-//     addComponent(parentId, {
-//       id: Date.now().toString(),
-//       type,
-//       template: payload.template,
-//       props: { ...props },
-//       children: [],
-//     });
-//   };
-
-//   const handleDragCancel = () => setActiveDrag(null);
-
-//   return (
-//     <div className="min-h-screen bg-slate-50 text-slate-900">
-//       <Navbar />
-
-//       <main className="mx-auto max-w-400 px-4 py-6 sm:px-6 lg:px-8">
-//         <section className="mb-6 rounded-4xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70">
-//           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-//             <div className="space-y-2">
-//               <p className="text-sm font-medium uppercase tracking-[0.24em] text-cyan-500">Workspace</p>
-//               <h1 className="text-2xl font-semibold text-slate-900 sm:text-3xl">Design your UI without code</h1>
-//               <p className="max-w-2xl text-sm text-slate-600 sm:text-base">
-//                 Drag components into the canvas, style them with the sidebar, and save your project to continue later.
-//               </p>
-//             </div>
-
-//             <div className="grid gap-3 sm:auto-rows-fr sm:grid-flow-col sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,auto)]">
-//               <div>
-//                 <label className="block text-sm font-semibold text-slate-600">Project name</label>
-//                 <input
-//                   value={projectName}
-//                   onChange={(e) => setProjectName(e.target.value)}
-//                   className="mt-2 w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm shadow-sm transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200"
-//                   placeholder="Enter project name"
-//                 />
-//               </div>
-
-//               <SaveButton projectName={projectName} />
-
-//               <div className="flex flex-wrap items-center gap-3 justify-end">
-//                 <button
-//                   type="button"
-//                   onClick={undo}
-//                   className="rounded-full border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-//                 >
-//                   Undo
-//                 </button>
-//                 <button
-//                   type="button"
-//                   onClick={redo}
-//                   className="rounded-full border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-//                 >
-//                   Redo
-//                 </button>
-//               </div>
-//             </div>
-//           </div>
-//         </section>
-
-//         <DndContext
-//           sensors={sensors}
-//           onDragStart={handleDragStart}
-//           onDragEnd={handleDragEnd}
-//           onDragCancel={handleDragCancel}
-//         >
-//           <div className="grid gap-4 xl:grid-cols-[320px_1fr_320px]">
-//             <Sidebar />
-//             <Canvas tree={tree} />
-//             <PropertiesPanelAdvanced />
-//           </div>
-
-//           <DragOverlay>
-//             {activeDrag ? (
-//               <div className="pointer-events-none rounded-2xl border border-cyan-400 bg-cyan-500/95 px-5 py-3 text-sm font-semibold text-white shadow-xl shadow-cyan-500/20">
-//                 {activeDrag.type}
-//               </div>
-//             ) : null}
-//           </DragOverlay>
-//         </DndContext>
-//       </main>
-//     </div>
-//   );
-// }
-
-import { useState } from "react";
-import { DndContext, DragOverlay, PointerSensor, MouseSensor, useSensor, useSensors } from "@dnd-kit/core";
-import Navbar from "../components/Navbar";
-import Sidebar from "../components/Sidebar";
-import Canvas from "../components/Canvas";
-import PropertiesPanelAdvanced from "../components/PropertiesPanelAdvanced";
-import SaveButton from "../components/SaveButton";
+import { useEffect, useRef, useState } from "react";
+import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, pointerWithin } from "@dnd-kit/core";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Undo2, Redo2, Monitor, Tablet, Smartphone, Eye, X, Plus, SlidersHorizontal, Copy, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { useBuilderStore } from "../store/useBuilderStore";
+import { useRegistry } from "../hooks/useRegistry";
+import { useAppearance } from "../hooks/useAppearance";
+import { getProject } from "../api/projects";
+import { makeNode, starter, flatten, PageContext } from "../utils/studio";
+import Renderer from "../components/Renderer";
+import Sidebar from "../components/Sidebar";
+import SaveButton from "../components/SaveButton";
+import ThemeSwitch from "../components/ThemeSwitch";
+import { PageSkeleton } from "../components/LoadingSkeleton";
+import PropertiesPanelAdvanced from "../components/PropertiesPanelAdvanced";
+import "./studio.css";
+
+const devices = [["Desktop", <Monitor size={16}/>, "100%"], ["Tablet", <Tablet size={16}/>, "768px"], ["Phone", <Smartphone size={16}/>, "390px"]];
 
 export default function Builder() {
-  const addComponent = useBuilderStore((s) => s.addComponent);
-  const undo = useBuilderStore((s) => s.undo);
-  const redo = useBuilderStore((s) => s.redo);
-  const tree = useBuilderStore((s) => s.tree);
-  const [projectName, setProjectName] = useState("My Project");
-  const [activeDrag, setActiveDrag] = useState(null);
-  
-  // Configure sensors for drag detection
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    }),
-    useSensor(MouseSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    })
-  );
+  const store = useBuilderStore();
+  const { tree, projectName, selectedId, history, future, undo, redo, selectComponent, addComponent, deleteComponent, duplicateComponent, moveLayer } = store;
+  const [params] = useSearchParams();
+  const id = params.get("project");
+  const layout = params.get("layout");
+  const { registry, loading } = useRegistry();
+  const [dark] = useAppearance();
+  const [original, setOriginal] = useState(false);
+  const [device, setDevice] = useState(0);
+  const [zoom, setZoom] = useState(100);
+  const [preview, setPreview] = useState(false);
+  const darkCanvas = dark && !preview && !original;
+  const [drawer, setDrawer] = useState("");
+  const [drag, setDrag] = useState("");
+  const [saved, setSaved] = useState(null);
+  const [error, setError] = useState("");
+  const justCreated = useRef(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const dirty = saved && (saved.tree !== tree || saved.name !== projectName);
 
-  const handleDragStart = ({ active }) => {
-    // Capture both the raw data and fallback structural text if payload lacks a type
-    const payload = active.data?.current || active.data || {};
-    const fallbackType = active.id?.startsWith("tool-") ? active.id.split("tool-")[1].split("-")[0] : null;
-    
-    setActiveDrag({
-      type: payload.type || fallbackType || "Component",
-      template: payload.template || null,
-      props: payload.props || {},
-    });
-  };
+  useEffect(() => {
+    if (id && justCreated.current === id) {
+      justCreated.current = null;
+      return;
+    }
+    let alive = true;
+    const state = useBuilderStore.getState();
+    const remember = () => {
+      const current = useBuilderStore.getState();
+      setSaved({ tree: current.tree, name: current.projectName, id });
+    };
+    state.resetProject();
+    if (!id) {
+      remember();
+      if (["contact","portfolio","landing"].includes(layout)) {
+        state.setProjectMeta({ name: { contact:"Contact page", portfolio:"Portfolio", landing:"Landing page" }[layout] });
+        state.addComponent("root", starter(layout));
+      }
+      return;
+    }
+    getProject(id).then(({ data }) => {
+      if (!alive) return;
+      const p = data.project;
+      state.replaceTree(p.design, { projectId: p.projectId, name: p.name, description: p.description, isPublic: p.isPublic, isMarketplace: p.isMarketplace });
+      remember();
+    }).catch(() => { if (alive) setError(id); });
+    return () => { alive = false; };
+  }, [id, layout]);
 
-  const handleDragEnd = ({ active, over }) => {
-    setActiveDrag(null);
+  useEffect(() => {
+    const leave = e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } };
+    const key = e => {
+      if (document.querySelector("dialog[open]")) return;
+      if (e.key === "Escape") { setDrawer(""); setPreview(false); selectComponent(null); }
+      if (preview || e.target.closest("input,textarea,select,[contenteditable]")) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+      }
+      if (selectedId && ["Backspace", "Delete"].includes(e.key)) deleteComponent(selectedId);
+      if (selectedId && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        duplicateComponent(selectedId);
+      }
+    };
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("beforeunload", leave);
+      window.removeEventListener("keydown", key);
+    };
+  }, [dirty, selectedId, preview, undo, redo, deleteComponent, duplicateComponent, selectComponent]);
 
-    const payload = active.data?.current || active.data;
-    const fallbackType = active.id?.startsWith("tool-") ? active.id.split("tool-")[1].split("-")[0] : null;
-    const type = payload?.type || fallbackType;
-    const props = payload?.props || {};
-
-    const parentId = over?.id === "canvas" ? "root" : over?.id || "root";
-
-    if (!type) return;
-
-    addComponent(parentId, {
-      id: Date.now().toString(),
-      type,
-      template: payload?.template || null,
-      props: { ...props },
-      children: [],
-    });
-  };
-
-  const handleDragCancel = () => setActiveDrag(null);
-
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Navbar />
-
-      {/* FIXED: changed max-w-400 to max-w-[1400px] */}
-      <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
-        <section className="mb-6 rounded-4xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-2">
-              <p className="text-sm font-medium uppercase tracking-[0.24em] text-cyan-500">Workspace</p>
-              <h1 className="text-2xl font-semibold text-slate-900 sm:text-3xl">Design your UI without code</h1>
-              <p className="max-w-2xl text-sm text-slate-600 sm:text-base">
-                Drag components into the canvas, style them with the sidebar, and save your project to continue later.
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:auto-rows-fr sm:grid-flow-col sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,auto)]">
-              <div>
-                <label className="block text-sm font-semibold text-slate-600">Project name</label>
-                <input
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                  className="mt-2 w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm shadow-sm transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-200"
-                  placeholder="Enter project name"
-                />
+  if (error && error === id) return <main className="ui-shell grid place-content-center gap-4">
+    Could not open this project.<Link to="/projects">← Projects</Link>
+  </main>;
+  if (!saved || (id && id !== store.currentProjectId && id !== saved.id)) return <PageSkeleton studio/>;
+  const selected = flatten(tree).find(n => n.id === selectedId);
+  const close = () => setDrawer("");
+  return <div className={`studio ${preview ? "preview" : ""}`}>
+    <header className="studio-top">
+      <Link className="tool" to="/projects" title="Projects" onClick={e => {
+        if (dirty && !confirm("Leave without saving changes?")) e.preventDefault();
+      }}><ArrowLeft size={18}/></Link>
+      <b className="wide text-sm">DropUI</b>
+      <input className="project-name" aria-label="Project name" maxLength={100} placeholder="Untitled" value={projectName}
+        onChange={e => store.setProjectMeta({ name: e.target.value })}/>
+      <small className="wide hint">{dirty ? "Unsaved changes" : store.isPublic ? "Live" : "Private"}</small>
+      <div className="flex-1"/>
+      <ThemeSwitch/>
+      <button className="tool" title={preview ? "Edit" : "Preview"} onClick={() => { close(); setPreview(!preview); }}>
+        {preview ? <X size={16}/> : <Eye size={16}/>}<span className="wide">{preview ? "Edit" : "Preview"}</span>
+      </button>
+      <SaveButton dirty={dirty} onSaved={(tree, name, projectId) => {
+        if (!id) justCreated.current = projectId;
+        setSaved({ tree, name, id: projectId });
+      }}/>
+    </header>
+    <DndContext sensors={sensors} collisionDetection={pointerWithin}
+      onDragStart={({active}) => setDrag(active.data.current.label)}
+      onDragCancel={() => setDrag("")}
+      onDragEnd={({active, over}) => {
+        setDrag("");
+        if (over) { addComponent(over.id, makeNode(active.data.current)); close(); }
+      }}>
+      {drawer && <button className="drawer-mask" aria-label="Close panel" onClick={close}/>}
+      {!preview && <aside className={`palette chrome ${drawer === "add" ? "open" : ""}`}>
+        <Sidebar registry={registry} loading={loading} close={close}/>
+      </aside>}
+      <main className="stage">
+        <div className="stage-tools">
+          {!preview && <>
+            <button className="tool mobile" title="Elements" onClick={() => setDrawer("add")}><Plus size={18}/></button>
+            <button className="tool" title="Undo" disabled={!history.length} onClick={undo}><Undo2 size={16}/></button>
+            <button className="tool" title="Redo" disabled={!future.length} onClick={redo}><Redo2 size={16}/></button>
+          </>}
+          <div className="tabs mx-auto">{devices.map(([name, icon], i) =>
+            <button title={name} key={name} aria-pressed={device === i} onClick={() => setDevice(i)}>{icon}</button>)}</div>
+          <select aria-label="Zoom" value={zoom} onChange={e => setZoom(Number(e.target.value))}>
+            {[50,75,90,100,125,150].map(n => <option key={n} value={n}>{n}%</option>)}
+          </select>
+          {!preview && <button className="tool mobile" title="Properties" onClick={() => setDrawer("edit")}><SlidersHorizontal size={16}/></button>}
+        </div>
+        <div className="desk">
+          <div style={{width: devices[device][2], zoom: zoom / 100}} className="paper">
+            {!preview && <div className="page-label"><span>Page 01</span>
+              {dark && <button onClick={() => setOriginal(!original)} title="Only changes your editor view">{original ? "Use dark canvas" : "Show actual colors"}</button>}
+              <span>{devices[device][0]}</span></div>}
+            <PageContext.Provider value={{ editing: !preview, registry, darkCanvas, loading }}>
+              <div className={`artboard ${preview ? "" : "editable"} ${darkCanvas ? "editing" : ""}`} onClickCapture={e => {
+                if (preview) return;
+                e.preventDefault();
+                e.stopPropagation();
+                selectComponent(e.target.closest("[data-layer]")?.dataset.layer || null);
+              }}>
+                <Renderer node={tree}/>
               </div>
-
-              <SaveButton projectName={projectName} />
-
-              <div className="flex flex-wrap items-center gap-3 justify-end">
-                <button
-                  type="button"
-                  onClick={undo}
-                  className="rounded-full border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-                >
-                  Undo
-                </button>
-                <button
-                  type="button"
-                  onClick={redo}
-                  className="rounded-full border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-                >
-                  Redo
-                </button>
-              </div>
-            </div>
+            </PageContext.Provider>
+            {!tree.children?.length && !preview && !drag && <div className="starter" style={dark && original ? { "--ink":"#18181d","--quiet":"#676771" } : undefined}>
+              <div className="starter-icon"><Plus size={22}/></div>
+              <h2>Start your design</h2>
+              <p>Drop an element here or start with a layout.</p>
+              <div className="flex flex-wrap justify-center gap-2">{["landing","portfolio","contact"].map(kind =>
+                <button key={kind} className="tool capitalize" onClick={() => addComponent("root", starter(kind))}>{kind}</button>)}</div>
+            </div>}
           </div>
-        </section>
-
-        <DndContext
-          sensors={sensors}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={handleDragCancel}
-        >
-          <div className="grid gap-4 xl:grid-cols-[320px_1fr_320px]">
-            <Sidebar />
-            <Canvas tree={tree} />
-            <PropertiesPanelAdvanced />
-          </div>
-
-          <DragOverlay>
-            {activeDrag ? (
-              <div className="pointer-events-none rounded-2xl border border-cyan-400 bg-cyan-500/95 px-5 py-3 text-sm font-semibold text-white shadow-xl shadow-cyan-500/20 capitalize">
-                {activeDrag.type}
-              </div>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
+        </div>
       </main>
-    </div>
-  );
+      {!preview && <aside className={`inspector chrome ${drawer === "edit" ? "open" : ""}`}>
+        {selected && selected.id !== "root" && <div className="layer-tools">
+          <button className="tool" title="Move up" onClick={() => moveLayer(selectedId,-1)}><ArrowUp size={16}/></button>
+          <button className="tool" title="Move down" onClick={() => moveLayer(selectedId,1)}><ArrowDown size={16}/></button>
+          <button className="tool" title="Duplicate" onClick={() => duplicateComponent(selectedId)}><Copy size={16}/></button>
+          <button className="tool" title="Delete" onClick={() => deleteComponent(selectedId)}><Trash2 size={16}/></button>
+        </div>}
+        <PropertiesPanelAdvanced/>
+      </aside>}
+      <DragOverlay>{drag && <div className="tool primary">{drag}</div>}</DragOverlay>
+    </DndContext>
+  </div>;
 }
