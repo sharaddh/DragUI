@@ -1,40 +1,28 @@
 import fs from "fs";
 
-const CONFIG =
- "dropui.config.json";
+const trimSlash = (value) => String(value || "").replace(/\/+$/, "");
+
+export const API_BASE = trimSlash(
+  process.env.DROPUI_API_URL || process.env.DROPUI_API || "http://localhost:5000/api"
+);
+
+export const CLIENT_URL = trimSlash(
+  process.env.DROPUI_CLIENT_URL || "http://localhost:5173"
+);
+
+export const CONFIG_FILE = "dropui.config.json";
 
 export function getConfig() {
-
- if (
-  !fs.existsSync(CONFIG)
- ) {
-
-  throw new Error(
-   "Run dropui init first"
-  );
-
- }
-
- return JSON.parse(
-  fs.readFileSync(
-   CONFIG,
-   "utf8"
-  )
- );
-
+  if (!fs.existsSync(CONFIG_FILE)) {
+    throw new Error("No dropui.config.json found. Run 'dropui init' first.");
+  }
+  try {
+    return JSON.parse(fs.readFileSync(CONFIG_FILE, "utf8"));
+  } catch {
+    throw new Error("dropui.config.json is invalid JSON. Re-run 'dropui init'.");
+  }
 }
 
-export function saveConfig(
- config
-) {
-
- fs.writeFileSync(
-  CONFIG,
-  JSON.stringify(
-   config,
-   null,
-   2
-  )
- );
-
+export function saveConfig(config) {
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2) + "\n");
 }
