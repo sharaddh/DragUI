@@ -1,8 +1,8 @@
 import API, { API_URL } from "./index";
 
 // EMAIL LOGIN / REGISTER
-export const loginAPI = (data) => API.post("/auth/login", data);
-export const registerAPI = (data) => API.post("/auth/register", data);
+export const loginAPI = (data) => API.post("/auth/login", data, { timeout: 90000 });
+export const registerAPI = (data) => API.post("/auth/register", data, { timeout: 90000 });
 
 // GOOGLE LOGIN
 export const googleLogin = () => {

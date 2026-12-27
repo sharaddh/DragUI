@@ -35,10 +35,19 @@ export const oauthProviders = {
   ),
 };
 
+const callbackURL = (provider) => {
+  const path = `/api/auth/${provider}/callback`;
+  const origin = process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_API_URL;
+  return process.env[`${provider.toUpperCase()}_CALLBACK_URL`] ||
+    (origin ? new URL(path, origin).href : path);
+};
+
 const findOrCreateOAuthUser = async (provider, profile) => {
   const providerField = provider === "google" ? "googleId" : "githubId";
   const providerId = profile.id;
-  const email = profile.emails?.[0]?.value?.toLowerCase() || undefined;
+  if (!providerId) throw new Error("Missing provider ID");
+  const verified = profile.emails?.filter(entry => entry.verified === true) || [];
+  const email = (verified.find(entry => entry.primary) || verified[0])?.value?.trim().toLowerCase();
   const avatar = profile.photos?.[0]?.value || undefined;
   const username =
     provider === "github"
@@ -49,6 +58,7 @@ const findOrCreateOAuthUser = async (provider, profile) => {
 
   if (!user && email) {
     user = await User.findOne({ email });
+    if (user?.[providerField]) throw new Error("Provider identity mismatch");
     if (user) user[providerField] = providerId;
   }
 
@@ -56,14 +66,14 @@ const findOrCreateOAuthUser = async (provider, profile) => {
     user = new User({
       [providerField]: providerId,
       email,
-      username,
+      username: username?.slice(0, 50),
       avatar,
       provider,
-      isVerified: true,
+      isVerified: Boolean(email),
     });
   } else {
     if (!user.avatar && avatar) user.avatar = avatar;
-    if (!user.username && username) user.username = username;
+    if (!user.username && username) user.username = username.slice(0, 50);
   }
 
   await user.save();
@@ -76,8 +86,8 @@ if (oauthProviders.google) {
       {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL:
-          process.env.GOOGLE_CALLBACK_URL || "/api/auth/google/callback",
+        callbackURL: callbackURL("google"),
+        state: true,
       },
       async (_accessToken, _refreshToken, profile, done) => {
         try {
@@ -96,8 +106,10 @@ if (oauthProviders.github) {
       {
         clientID: process.env.GITHUB_CLIENT_ID,
         clientSecret: process.env.GITHUB_CLIENT_SECRET,
-        callbackURL:
-          process.env.GITHUB_CALLBACK_URL || "/api/auth/github/callback",
+        callbackURL: callbackURL("github"),
+        state: true,
+        scope: ["user:email"],
+        allRawEmails: true,
       },
       async (_accessToken, _refreshToken, profile, done) => {
         try {

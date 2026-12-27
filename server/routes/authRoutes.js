@@ -1,6 +1,6 @@
 import express from "express";
 import jwt from "jsonwebtoken";
-import passport from "../config/Passport.js";
+import passport, { oauthProviders } from "../config/Passport.js";
 
 import authMiddleware from "../middleware/auth.middleware.js";
 import { authLimiter } from "../middleware/rateLimiter.js";
@@ -9,7 +9,7 @@ import * as authController from "../controllers/authController.js";
 const router = express.Router();
 
 const clientUrl = () =>
-  (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "");
+  (process.env.CLIENT_URL || (process.env.NODE_ENV === "production" ? "https://dropuistudio.onrender.com" : "http://localhost:5173")).replace(/\/+$/, "");
 
 // Only redirect back to origins we own. Prevents open redirects.
 const allowedOrigins = () => {
@@ -59,7 +59,6 @@ const finishOAuth = (req, res) => {
   }
   const target =
     safeRedirect(req.session?.oauthRedirect) ||
-    safeRedirect(req.query.state) ||
     new URL("/auth-success", clientUrl());
   if (target.pathname !== "/auth-success") {
     target.pathname = "/auth-success";
@@ -69,7 +68,7 @@ const finishOAuth = (req, res) => {
   res.redirect(target.toString());
 };
 
-import { oauthProviders } from "../config/Passport.js";
+router.get("/providers", (_req, res) => res.json(oauthProviders));
 
 const requireProvider = (provider) => (req, res, next) => {
   if (!oauthProviders[provider]) {
@@ -85,7 +84,8 @@ const startOAuth = (provider, scope) => [
   requireProvider(provider),
   (req, res, next) => {
     const redirect = safeRedirect(req.query.redirect);
-    if (redirect && req.session) {
+    delete req.session.oauthRedirect;
+    if (redirect) {
       req.session.oauthRedirect = redirect.toString();
     }
     next();
@@ -115,20 +115,32 @@ router.post(
   authController.markAllNotificationsRead
 );
 
+const completeOAuth = (provider) => (req, res, next) => {
+  if (!req.query.code || !req.query.state || req.query.error) {
+    return res.redirect(`${clientUrl()}/login?error=oauth_failed`);
+  }
+  passport.authenticate(provider, { session: false }, (error, user) => {
+    if (error || !user) {
+      delete req.session.oauthRedirect;
+      return res.redirect(`${clientUrl()}/login?error=oauth_failed`);
+    }
+    req.user = user;
+    finishOAuth(req, res);
+  })(req, res, next);
+};
+
 // ---------- Google ----------
 router.get("/google", ...startOAuth("google", ["profile", "email"]));
 router.get("/user/google", ...startOAuth("google", ["profile", "email"]));
 router.get(
   "/google/callback",
   requireProvider("google"),
-  passport.authenticate("google", { session: false }),
-  finishOAuth
+  completeOAuth("google")
 );
 router.get(
   "/user/google/callback",
   requireProvider("google"),
-  passport.authenticate("google", { session: false }),
-  finishOAuth
+  completeOAuth("google")
 );
 
 // ---------- GitHub ----------
@@ -136,8 +148,7 @@ router.get("/github", ...startOAuth("github", ["user:email"]));
 router.get(
   "/github/callback",
   requireProvider("github"),
-  passport.authenticate("github", { session: false }),
-  finishOAuth
+  completeOAuth("github")
 );
 
 export default router;

@@ -7,7 +7,9 @@ export default function Login() {
   const navigate = useNavigate();
   const { login, user, loading: authLoading } = useAuth();
 
-  const [form, setForm] = useState({ adminId: "", password: "" });
+  const emptyForm = { adminId: "", password: "", email: "", setupKey: "" };
+  const [form, setForm] = useState(emptyForm);
+  const [setup, setSetup] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -33,12 +35,16 @@ export default function Login() {
     setError("");
 
     try {
-      await login(form.adminId.trim(), form.password);
+      await login(form.adminId.trim(), form.password, setup ? {
+        email: form.email.trim(),
+        setupKey: form.setupKey.trim(),
+        firstOnly: true,
+      } : undefined);
       toast.success("Authentication successful");
       navigate("/", { replace: true });
     } catch (err) {
       const message =
-        err?.response?.data?.message || "Invalid credentials. Please try again.";
+        err?.response?.data?.message || "Cannot reach the API. Please try again.";
       setError(message);
       toast.error(message);
     } finally {
@@ -70,11 +76,20 @@ export default function Login() {
             DropUI Admin
           </h1>
           <p className="text-sm font-light text-white/40">
-            Secure access to your platform dashboard
+            {setup ? "Use the ADMIN_SETUP_KEY from the Render API environment to create the first administrator." : "Secure access to your platform dashboard"}
           </p>
         </div>
 
         <div className="space-y-5">
+          {setup && ["email", "setupKey"].map(name => (
+            <input key={name} name={name} type={name === "email" ? "email" : "password"}
+              required disabled={isLoading} autoComplete={name === "email" ? "email" : "off"}
+              placeholder={name === "email" ? "Admin email" : "Admin setup key"}
+              aria-label={name === "email" ? "Admin email" : "Admin setup key"}
+              value={form[name]} onChange={handleChange}
+              className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5 text-white focus:border-purple-400"
+            />
+          ))}
           <div className="group relative">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
               <svg
@@ -125,7 +140,8 @@ export default function Login() {
               id="password"
               name="password"
               type="password"
-              autoComplete="current-password"
+              minLength={setup ? 8 : undefined}
+              autoComplete={setup ? "new-password" : "current-password"}
               required
               placeholder="Password"
               className="w-full rounded-2xl border border-white/[0.05] bg-white/[0.04] py-3.5 pl-12 pr-4 text-white placeholder-white/30 backdrop-blur-sm transition-all duration-300 focus:border-white/20 focus:bg-white/[0.08] focus:outline-none focus:ring-4 focus:ring-white/[0.05]"
@@ -176,14 +192,20 @@ export default function Login() {
                 Authenticating...
               </>
             ) : (
-              "Sign In"
+              setup ? "Create administrator" : "Sign In"
             )}
           </span>
         </button>
 
-        <p className="mt-6 text-center text-xs text-white/30">
-          Need access? Ask an existing admin to create your account.
-        </p>
+        <button type="button" disabled={isLoading}
+          className="mt-6 w-full text-center text-sm text-purple-200 hover:underline"
+          onClick={() => {
+            setSetup(!setup);
+            setForm(emptyForm);
+            setError("");
+          }}>
+          {setup ? "Back to sign in" : "Set up the first administrator"}
+        </button>
       </form>
     </div>
   );

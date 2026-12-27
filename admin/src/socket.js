@@ -1,12 +1,10 @@
 import { io } from "socket.io-client";
 
 const URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000";
+  new URL(import.meta.env.VITE_API_URL || "http://localhost:5000", window.location.origin).origin;
 
 export const socket = io(URL, {
-  auth: {
-    token: localStorage.getItem("adminToken"),
-  },
+  auth: (done) => done({ token: localStorage.getItem("adminToken") }),
   autoConnect: false,
 });
 

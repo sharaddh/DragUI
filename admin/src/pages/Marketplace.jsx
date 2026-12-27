@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { getMarketplaceProjects, getPopularComponents } from "../api/marketplaceApi";
 
-const CLIENT_URL = import.meta.env.VITE_CLIENT_URL || "http://localhost:5173";
+const CLIENT_URL = import.meta.env.VITE_CLIENT_URL ||
+  (import.meta.env.PROD ? "https://dropuistudio.onrender.com" : "http://localhost:5173");
 
 const formatNumber = (value) => {
   const n = Number(value) || 0;

@@ -32,21 +32,23 @@ export const registerAdmin = async (req, res) => {
       });
     }
 
-    if (!adminId || !password || !email) {
+    if (typeof adminId !== "string" || !adminId.trim() ||
+        typeof password !== "string" || typeof email !== "string" ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return res.status(400).json({
         success: false,
         message: "adminId, email and password are required",
       });
     }
-    if (String(password).length < 8) {
+    if (password.length < 8 || Buffer.byteLength(password) > 72) {
       return res.status(400).json({
         success: false,
-        message: "Admin password must be at least 8 characters",
+        message: "Admin password must be at least 8 characters and at most 72 bytes",
       });
     }
 
     const exists = await Admin.findOne({
-      $or: [{ adminId }, { email: String(email).toLowerCase() }],
+      $or: [{ adminId }, { email: email.trim().toLowerCase() }],
     });
     if (exists) {
       return res.status(400).json({
@@ -56,10 +58,13 @@ export const registerAdmin = async (req, res) => {
     }
 
     const adminCount = count ?? await Admin.countDocuments();
+    if (req.body.firstOnly && adminCount > 0) {
+      return res.status(409).json({ message: "Setup is complete. Sign in with your admin ID." });
+    }
     const created = await Admin.create({
-      adminId,
+      adminId: adminId.trim(),
       password,
-      email: String(email).toLowerCase(),
+      email: email.trim().toLowerCase(),
       role: adminCount === 0 ? "super_admin" : "admin",
     });
 
@@ -80,15 +85,15 @@ export const loginAdmin = async (req, res) => {
   try {
     const { adminId, password } = req.body || {};
 
-    if (!adminId || !password) {
+    if (typeof adminId !== "string" || !adminId.trim() || typeof password !== "string" || !password) {
       return res.status(400).json({
         success: false,
         message: "Admin ID and password are required",
       });
     }
 
-    const admin = await Admin.findOne({ adminId }).select("+password");
-    if (!admin || !admin.password) {
+    const admin = await Admin.findOne({ adminId: adminId.trim() }).select("+password");
+    if (!admin || !admin.isActive || !admin.password) {
       return res.status(401).json({
         success: false,
         message: "Invalid credentials",

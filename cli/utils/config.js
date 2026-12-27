@@ -3,11 +3,11 @@ import fs from "fs";
 const trimSlash = (value) => String(value || "").replace(/\/+$/, "");
 
 export const API_BASE = trimSlash(
-  process.env.DROPUI_API_URL || process.env.DROPUI_API || "http://localhost:5000/api"
+  process.env.DROPUI_API_URL || process.env.DROPUI_API || "https://dropui-api.onrender.com/api"
 );
 
 export const CLIENT_URL = trimSlash(
-  process.env.DROPUI_CLIENT_URL || "http://localhost:5173"
+  process.env.DROPUI_CLIENT_URL || "https://dropuistudio.onrender.com"
 );
 
 export const CONFIG_FILE = "dropui.config.json";

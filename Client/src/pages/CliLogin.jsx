@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+import { useProviders } from "../hooks/useProviders";
+import { useState } from "react";
 import { API_URL } from "../api";
 
 export default function CliLogin() {
@@ -8,15 +9,7 @@ export default function CliLogin() {
     ? `?redirect=${encodeURIComponent(redirect)}`
     : "";
 
-  const [googleAvailable, setGoogleAvailable] = useState(false);
-  const [githubAvailable, setGithubAvailable] = useState(false);
-
-  useEffect(() => {
-    // Providers are env-gated on the server; buttons still work and surface a
-    // clear JSON error if a provider is not configured.
-    setGoogleAvailable(true);
-    setGithubAvailable(true);
-  }, []);
+  const providers = useProviders();
 
   const googleLogin = () => {
     window.location.href = `${API_URL}/auth/google${redirectQuery}`;
@@ -40,16 +33,22 @@ export default function CliLogin() {
             Finish your terminal login
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-400">
-            Choose a provider to authenticate your CLI session. Once complete,
+            After you sign in,
             the browser will hand the token back to your terminal automatically.
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <button
+        {!providers && <p role="status">Checking sign-in options…</p>}
+        {providers && !providers.google && !providers.github && (
+          <p role="status" className="text-center text-amber-300">
+            {providers.error ? "Could not load sign-in options." : "Browser sign-in is disabled."}
+            {" "}Run <code>dropui login</code> and choose email and password.
+          </p>
+        )}
+        <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+          {providers?.google && (<button
             type="button"
             onClick={googleLogin}
-            disabled={!googleAvailable}
             className="inline-flex h-14 items-center justify-center gap-3 rounded-2xl border border-white/10 bg-white px-5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-60"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -59,19 +58,18 @@ export default function CliLogin() {
               <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
             </svg>
             Continue with Google
-          </button>
+          </button>)}
 
-          <button
+          {providers?.github && (<button
             type="button"
             onClick={githubLogin}
-            disabled={!githubAvailable}
             className="inline-flex h-14 items-center justify-center gap-3 rounded-2xl border border-white/10 bg-slate-800 px-5 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-60"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3Z" />
             </svg>
             Continue with GitHub
-          </button>
+          </button>)}
         </div>
 
         <div className="mt-8 rounded-2xl border border-white/10 bg-slate-950/70 p-5 text-sm text-slate-400">

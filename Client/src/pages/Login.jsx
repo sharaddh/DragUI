@@ -1,3 +1,4 @@
+import { useProviders } from "../hooks/useProviders";
 import { useState, useContext, useEffect } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import {
@@ -46,6 +47,7 @@ function GoogleIcon() {
 
 export default function Login() {
   const { login, token, loading: authLoading } = useContext(AuthContext) || {};
+  const providers = useProviders();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -321,31 +323,35 @@ export default function Login() {
               </button>
             </form>
 
-            <div className="my-6 flex items-center gap-3">
+            {!providers && <p role="status" className="mt-5 text-center text-sm text-slate-500">Checking other sign-in options…</p>}
+            {providers?.error && <p role="status" className="mt-5 text-center text-sm text-slate-500">
+              Could not load other sign-in options. <button type="button" className="underline" onClick={() => window.location.reload()}>Retry</button>
+            </p>}
+            {(providers?.google || providers?.github) && <div className="my-6 flex items-center gap-3">
               <div className="h-px flex-1 bg-slate-200" />
               <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
                 or continue with
               </span>
               <div className="h-px flex-1 bg-slate-200" />
-            </div>
+            </div>}
 
-            <div className="grid grid-cols-2 gap-3">
-              <button
+            <div className="grid grid-flow-col auto-cols-fr gap-3">
+              {providers?.google && (<button
                 type="button"
                 onClick={googleLogin}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
               >
                 <GoogleIcon />
                 Google
-              </button>
-              <button
+              </button>)}
+              {providers?.github && (<button
                 type="button"
                 onClick={githubLogin}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
               >
                 <FaGithub className="h-5 w-5" />
                 GitHub
-              </button>
+              </button>)}
             </div>
 
             <p className="mt-6 text-center text-xs text-slate-400">

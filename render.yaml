@@ -22,6 +22,14 @@ services:
         generateValue: true
       - key: SESSION_SECRET
         generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
       - key: ADMIN_SETUP_KEY
         generateValue: true
 
@@ -62,3 +70,5 @@ services:
           type: web
           name: dropui-api
           envVarKey: RENDER_EXTERNAL_URL
+      - key: VITE_CLIENT_URL
+        value: https://dropuistudio.onrender.com

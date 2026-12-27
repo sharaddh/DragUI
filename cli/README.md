@@ -62,13 +62,13 @@ files are recorded in `dropui.lock` inside the project.
 
 ## Environment Overrides
 
-By default the CLI talks to `http://localhost:5000/api` and opens
-`http://localhost:5173`. Point it elsewhere with `DROPUI_API_URL`, which is
+By default the CLI talks to `https://dropui-api.onrender.com/api` and opens
+`https://dropuistudio.onrender.com`. Point it elsewhere with `DROPUI_API_URL`, which is
 honored by every networked command:
 
 ```bash
-DROPUI_API_URL=https://api.example.com/api
-DROPUI_CLIENT_URL=https://app.example.com
+export DROPUI_API_URL=http://localhost:5000/api
+export DROPUI_CLIENT_URL=http://localhost:5173
 ```
 
 `DROPUI_AUTH_FILE` can be set to use a different credentials file.

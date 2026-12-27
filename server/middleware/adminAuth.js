@@ -25,8 +25,8 @@ export default async function adminAuth(req, res, next) {
       });
     }
 
-    const admin = await Admin.findById(decoded.adminId).select("_id role");
-    if (!admin) {
+    const admin = await Admin.findById(decoded.adminId).select("_id role isActive");
+    if (!admin || !admin.isActive) {
       return res.status(401).json({
         success: false,
         message: "Admin not found",

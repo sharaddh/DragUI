@@ -28,15 +28,17 @@ export const AuthProvider = ({
 
   const login = async (
     adminId,
-    password
+    password,
+    setup
   ) => {
 
     const res =
       await api.post(
-        "/admin-auth/login",
+        setup ? "/admin-auth/register" : "/admin-auth/login",
         {
           adminId,
           password,
+          ...setup,
         }
       );
 

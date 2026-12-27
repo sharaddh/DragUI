@@ -34,6 +34,14 @@ curl http://localhost:5000/api/health
 
 ## 2. Create the First Admin
 
+For the hosted app, open the API service in Render and check that
+`ADMIN_SETUP_KEY` is set to a long random secret. Keep it out of frontend
+environment variables. Open the admin sign-in screen, select **Set up the
+first administrator**, and enter the key, email, admin ID and password.
+Store the password in your password manager. Once signed in, remove the key
+from the API environment to disable further registrations, or rotate it
+before provisioning another administrator.
+
 With no admins and no setup key configured, local development allows the
 first registration (assigned `super_admin`). Production requires
 `ADMIN_SETUP_KEY` even for the first admin; see [Deployment](DEPLOYMENT.md).

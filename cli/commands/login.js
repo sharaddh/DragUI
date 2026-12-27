@@ -8,7 +8,7 @@ import ora from "ora";
 import { saveToken } from "../utils/auth.js";
 import { API_BASE } from "../utils/config.js";
 
-const api = axios.create({ baseURL: API_BASE, timeout: 20000 });
+const api = axios.create({ baseURL: API_BASE, timeout: 90000 });
 
 function openBrowser(url) {
   const platform = process.platform;
@@ -142,6 +142,14 @@ export default async function login() {
         return;
       }
     } else if (method === "google" || method === "github") {
+      const { data } = await api.get("/auth/providers").catch((error) => {
+        // Older DropUI servers do not expose provider availability.
+        if (error.response?.status === 404) return { data: {} };
+        throw error;
+      });
+      if (data[method] === false) {
+        throw new Error("This provider is disabled. Run dropui login and choose email and password.");
+      }
       token = await browserOAuth(method);
       const spinner = ora("Verifying session...").start();
       try {
