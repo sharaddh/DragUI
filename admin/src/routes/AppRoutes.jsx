@@ -1,127 +1,33 @@
-import {
-  Routes,
-  Route,
-} from "react-router-dom";
-
+import { lazy, Suspense } from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "../pages/Login";
-
-import Dashboard from "../pages/Dashboard";
-import Collaboration
-  from "../pages/Collaboration";
 import ProtectedRoute from "../middleware/ProtectedRoute";
-
 import AdminLayout from "../layouts/AdminLayout";
-import Components from "../pages/Components";
-import Marketplace from "../pages/Marketplace";
-import AIStudio from "../pages/AIStudio";
-import ComponentEditor from "../pages/ComponentEditor";
+
+const Editor = lazy(() => import("../pages/ComponentEditor"));
+const pages = [
+  ["/", lazy(() => import("../pages/Dashboard"))],
+  ["/components", lazy(() => import("../pages/Components"))],
+  ["/marketplace", lazy(() => import("../pages/Marketplace"))],
+  ["/ai-studio", lazy(() => import("../pages/AIStudio"))],
+  ["/collaboration", lazy(() => import("../pages/Collaboration"))],
+];
+
 export default function AppRoutes() {
-
   return (
-
-    <Routes>
-
-      <Route
-        path="/login"
-        element={<Login />}
-      />
-      <Route
-        path="/ai-studio"
-        element={
-          <ProtectedRoute>
-            <AdminLayout>
-              <AIStudio />
-            </AdminLayout>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-
-            <AdminLayout>
-
-              <Dashboard />
-
-            </AdminLayout>
-
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/components"
-        element={
-          <ProtectedRoute>
-
-            <AdminLayout>
-
-              <Components />
-
-            </AdminLayout>
-
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/components/new"
-        element={
-          <ProtectedRoute>
-            <ComponentEditor />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-
-        path="/marketplace"
-
-        element={
-
-          <ProtectedRoute>
-
-            <AdminLayout>
-
-              <Marketplace />
-
-            </AdminLayout>
-
-          </ProtectedRoute>
-
-        }
-
-      />
-      <Route
-        path="/components/edit/:id"
-        element={
-          <ProtectedRoute>
-            <ComponentEditor />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-
-        path="/collaboration"
-
-        element={
-
-          <ProtectedRoute>
-
-            <AdminLayout>
-
-              <Collaboration />
-
-            </AdminLayout>
-
-          </ProtectedRoute>
-
-        }
-
-      />
-    </Routes>
-
+    <Suspense fallback={<div role="status" className="p-8 text-zinc-300">Loading workspace…</div>}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        {pages.map(([path, Page]) => (
+          <Route key={path} path={path} element={
+            <ProtectedRoute><AdminLayout><Page /></AdminLayout></ProtectedRoute>
+          } />
+        ))}
+        {["/components/new", "/components/edit/:id"].map(path => (
+          <Route key={path} path={path} element={<ProtectedRoute><Editor /></ProtectedRoute>} />
+        ))}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
-
 }

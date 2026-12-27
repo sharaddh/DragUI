@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { Users, Circle } from "lucide-react";
 
 export default function PresenceBar({ users = [] }) {
@@ -53,3 +54,7 @@ export default function PresenceBar({ users = [] }) {
     </section>
   );
 }
+
+PresenceBar.propTypes = {
+  users: PropTypes.array,
+};

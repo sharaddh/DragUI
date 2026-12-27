@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import {
   Save,
   Upload,
@@ -43,6 +44,7 @@ export default function ComponentToolbar({
 
         <div className="group flex min-w-0 items-center gap-1">
           <input
+            disabled={isSaving || isPublishing}
             value={componentName}
             onChange={(e) => onNameChange(e.target.value.replace(/[^a-zA-Z0-9-]/g, ""))}
             placeholder="ComponentName"
@@ -65,7 +67,7 @@ export default function ComponentToolbar({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={onLock}
+          disabled={isSaving || isPublishing} onClick={onLock}
           className="flex items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-1.5 text-sm font-medium text-white/50 transition hover:bg-white/[0.05] hover:text-white"
         >
           {isLocked ? (
@@ -80,7 +82,7 @@ export default function ComponentToolbar({
 
         <button
           type="button"
-          onClick={onVersion}
+          disabled={isSaving || isPublishing} onClick={onVersion}
           className="flex items-center gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-1.5 text-sm font-medium text-white/70 transition hover:bg-white/[0.05] hover:text-white"
         >
           <Upload className="h-4 w-4" />
@@ -90,7 +92,7 @@ export default function ComponentToolbar({
         <button
           type="button"
           onClick={onSave}
-          disabled={isSaving}
+          disabled={isSaving || isPublishing}
           className="flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-sm font-medium text-blue-400 transition hover:bg-blue-500/20 disabled:opacity-50"
         >
           {isSaving ? (
@@ -104,7 +106,7 @@ export default function ComponentToolbar({
         <button
           type="button"
           onClick={onPublish}
-          disabled={published || isPublishing}
+          disabled={published || isPublishing || isSaving}
           className="flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-1.5 text-sm font-medium text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isPublishing ? (
@@ -118,3 +120,17 @@ export default function ComponentToolbar({
     </div>
   );
 }
+
+ComponentToolbar.propTypes = {
+  onSave: PropTypes.func,
+  onVersion: PropTypes.func,
+  onLock: PropTypes.func,
+  onPublish: PropTypes.func,
+  onBack: PropTypes.func,
+  isLocked: PropTypes.bool,
+  isSaving: PropTypes.bool,
+  isPublishing: PropTypes.bool,
+  componentName: PropTypes.string,
+  onNameChange: PropTypes.func,
+  status: PropTypes.string,
+};

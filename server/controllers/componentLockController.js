@@ -6,7 +6,7 @@ from "../models/Component.js";
 const LOCK_TTL_MS =
   5 * 60 * 1000;
 
-const isLockExpired =
+export const isLockExpired =
  (lockedAt) => {
 
   if (!lockedAt) return true;
@@ -41,7 +41,7 @@ async (req,res)=>{
   if(
    component.lockedBy &&
    component.lockedBy.toString()
-   !== req.adminId &&
+   !== String(req.adminId) &&
    !isLockExpired(component.lockedAt)
   ){
 
@@ -103,7 +103,7 @@ async(req,res)=>{
   if (
    component.lockedBy &&
    component.lockedBy.toString()
-   !== req.adminId &&
+   !== String(req.adminId) &&
    !isLockExpired(component.lockedAt)
   ) {
 

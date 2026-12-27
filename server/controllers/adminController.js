@@ -4,7 +4,10 @@ import User from "../models/User.js";
 
 export const dashboard = async (req, res) => {
   try {
-    const [users, projects, components, recentComponents, downloadsAgg] =
+    const now = new Date();
+    const months = Array.from({ length: 6 }, (_, i) =>
+      new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + i, 1)));
+    const [users, projects, components, recentComponents, downloadsAgg, registrations, statuses] =
       await Promise.all([
         User.countDocuments(),
         Project.countDocuments(),
@@ -16,6 +19,11 @@ export const dashboard = async (req, res) => {
         Component.aggregate([
           { $group: { _id: null, total: { $sum: "$downloads" } } },
         ]),
+        User.aggregate([
+          { $match: { createdAt: { $gte: months[0] } } },
+          { $group: { _id: { $dateToString: { date: "$createdAt", format: "%Y-%m" } }, count: { $sum: 1 } } },
+        ]),
+        Component.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
       ]);
 
     const downloads = downloadsAgg[0]?.total || 0;
@@ -28,6 +36,11 @@ export const dashboard = async (req, res) => {
         components,
         downloads,
       },
+      signups: months.map(date => ({
+        name: date.toLocaleString("en", { month: "short", timeZone: "UTC" }),
+        value: registrations.find(row => row._id === date.toISOString().slice(0, 7))?.count ?? 0,
+      })),
+      statusCounts: Object.fromEntries(statuses.map(row => [row._id, row.count])),
       recentComponents,
     });
   } catch (error) {

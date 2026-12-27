@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Bell, LogOut, Shield, Menu } from "lucide-react";
@@ -22,7 +23,7 @@ export default function Topbar({ onMenuClick = () => {} }) {
   const displayName = user?.adminId || user?.email || "Admin";
 
   return (
-    <header className="sticky top-0 z-30 flex h-20 items-center justify-between gap-4 border-b border-white/[0.08] bg-[#050505]/75 px-4 font-sans backdrop-blur-2xl sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/[0.08] bg-[#050505]/75 px-4 font-sans backdrop-blur-2xl sm:px-6 lg:px-8">
       {/* Mobile menu */}
       <button
         type="button"
@@ -39,7 +40,7 @@ export default function Topbar({ onMenuClick = () => {} }) {
           <Search className="h-4 w-4 text-white/40 transition-colors group-focus-within:text-purple-400" />
         </div>
         <input
-          type="text"
+          type="search" aria-label="Search all components"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search components..."
@@ -57,7 +58,7 @@ export default function Topbar({ onMenuClick = () => {} }) {
           aria-label="Team activity"
         >
           <Bell className="h-5 w-5" />
-          <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full border-2 border-[#050505] bg-purple-500" />
+
         </button>
 
         <div className="hidden h-8 w-px bg-gradient-to-b from-transparent via-white/[0.15] to-transparent sm:block" />
@@ -68,11 +69,7 @@ export default function Topbar({ onMenuClick = () => {} }) {
               {displayName}
             </span>
             <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-emerald-400">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              </span>
-              System Online
+              {user?.role?.replaceAll("_", " ") || "Administrator"}
             </span>
           </div>
 
@@ -94,3 +91,7 @@ export default function Topbar({ onMenuClick = () => {} }) {
     </header>
   );
 }
+
+Topbar.propTypes = {
+  onMenuClick: PropTypes.func,
+};

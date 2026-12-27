@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import {
   LayoutDashboard,
   Boxes,
@@ -42,7 +43,7 @@ export default function Sidebar({ open = false, onClose = () => {} }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col border-r border-white/[0.08] bg-[#070709]/95 font-sans backdrop-blur-3xl transition-transform duration-300 lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:translate-x-0 lg:bg-[#050505]/60 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-60 shrink-0 flex-col border-r border-white/[0.08] bg-[#070709]/95 font-sans backdrop-blur-3xl transition-transform duration-300 lg:sticky lg:top-0 lg:z-20 lg:h-screen lg:translate-x-0 lg:bg-[#050505]/60 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -64,7 +65,7 @@ export default function Sidebar({ open = false, onClose = () => {} }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-white/50 transition hover:bg-white/[0.06] hover:text-white lg:hidden"
+            className="rounded-xl p-2 text-white/70 transition hover:bg-white/[0.06] hover:text-white lg:hidden"
             aria-label="Close navigation"
           >
             <X className="h-5 w-5" />
@@ -80,10 +81,10 @@ export default function Sidebar({ open = false, onClose = () => {} }) {
               end={item.end}
               onClick={onClose}
               className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-sm font-medium transition-all duration-300 ${
+                `group flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium transition-all duration-300 ${
                   isActive
-                    ? "border-white/[0.08] bg-white/[0.08] text-white shadow-[0_4px_20px_rgba(0,0,0,0.2)]"
-                    : "border-transparent text-white/50 hover:bg-white/[0.03] hover:text-white/90"
+                    ? "border-white/[0.08] bg-violet-500/15 text-violet-100 shadow-[0_4px_20px_rgba(0,0,0,0.2)]"
+                    : "border-transparent text-white/70 hover:bg-white/[0.03] hover:text-white/90"
                 }`
               }
             >
@@ -132,3 +133,8 @@ export default function Sidebar({ open = false, onClose = () => {} }) {
     </>
   );
 }
+
+Sidebar.propTypes = {
+  open: PropTypes.bool,
+  onClose: PropTypes.func,
+};

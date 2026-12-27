@@ -1,14 +1,21 @@
 @import "tailwindcss";
-html, body, #root {
-  background-color: #050505; /* Your dark theme background */
-  height: 100%;
-  margin: 0;
-}
-body { 
-  margin: 0; 
-  padding: 0; 
-  width: 100vw; 
-  height: 100vh; 
-  display: block; 
-  box-sizing: border-box; 
-}
+html,body,#root { min-height:100%; margin:0 }
+:root { color-scheme:dark; font-family:Inter,system-ui,sans-serif }
+body { width:100%; background:#09090e }
+button:not(:disabled),select { cursor:pointer }
+button:disabled { opacity:.55; cursor:not-allowed }
+:focus-visible { outline:2px solid #bca7ff; outline-offset:3px }
+option { background:#181820; color:#fafafa }
+.workspace { padding:clamp(1rem,3vw,2.5rem); max-width:1400px; margin:auto; display:grid; gap:1.5rem; grid-template-columns:minmax(0,1fr) }
+.page-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem }
+.page-heading h1 { font-size:1.85rem; font-weight:650; letter-spacing:-.04em }
+.page-heading p { color:#a1a1aa; font-size:.9rem }
+.panel { background:#111116; border:1px solid #27272f; border-radius:18px }
+.action { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; padding:.6rem .9rem; font-weight:500; font-size:.875rem; background:#18181f; border:1px solid #32323c; border-radius:10px }
+.action:hover:not(:disabled) { background:#292933 }
+.action.primary { background:#7952e5; border-color:#987af4; color:white }
+.action.primary:hover:not(:disabled) { background:#6940d8 }
+.badge { display:inline-flex; padding:.2rem .55rem; border-radius:6px; color:#c4c4cf; background:#27272e; font-size:.75rem; text-transform:capitalize }
+.badge[data-status=published] { background:#10332d; color:#89e9c7 }
+.badge[data-status=draft] { background:#332752; color:#cebaff }
+dialog::backdrop { background:#000a; backdrop-filter:blur(4px) }

@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { Activity, Clock } from "lucide-react";
 
 const timeAgo = (value) => {
@@ -60,3 +61,7 @@ export default function ActivityFeed({ activities = [] }) {
     </section>
   );
 }
+
+ActivityFeed.propTypes = {
+  activities: PropTypes.array,
+};

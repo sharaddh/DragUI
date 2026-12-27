@@ -27,6 +27,8 @@ export default function Collaboration() {
         throw new Error("Unable to reach collaboration endpoints");
       }
 
+      if (!presenceRes) setError("Presence is unavailable. Session information may be outdated.");
+      if (!activityRes) setError("Activity is unavailable. Events may be outdated.");
       if (presenceRes) {
         const list = presenceRes.users || presenceRes.sessions || [];
         setSessions(Array.isArray(list) ? list : []);
@@ -91,7 +93,7 @@ export default function Collaboration() {
           <div>
             <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-300">
               <Radio className="h-3 w-3" />
-              Live
+              {error ? "Connection issue" : loading ? "Connecting" : "Auto-refresh · 20s"}
             </div>
             <h1 className="bg-gradient-to-r from-white to-white/60 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
               Collaboration

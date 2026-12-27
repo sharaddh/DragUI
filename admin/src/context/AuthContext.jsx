@@ -20,6 +20,7 @@ export const AuthProvider = ({
   children,
 }) => {
 
+  const [offline, setOffline] = useState(false);
   const [user, setUser] =
     useState(null);
 
@@ -77,9 +78,10 @@ export const AuthProvider = ({
             res.data.admin
           );
 
-        } catch {
-
-          logout();
+          setOffline(false);
+        } catch (error) {
+          if ([401, 403].includes(error.response?.status)) logout();
+          else setOffline(true);
 
         } finally {
 
@@ -110,8 +112,25 @@ export const AuthProvider = ({
 
   }, [fetchProfile]);
 
-  return (
+  useEffect(() => {
+    const id = api.interceptors.response.use(null, error => {
+      const token = localStorage.getItem("adminToken");
+      if (error.response?.status === 401 && token &&
+          error.config?.headers?.Authorization === "Bearer " + token) logout();
+      return Promise.reject(error);
+    });
+    return () => api.interceptors.response.eject(id);
+  }, [logout]);
 
+  if (offline) return (
+    <div role="alert" className="grid min-h-screen place-content-center gap-4 p-5 text-white">
+      Unable to verify your session. Your sign-in is saved.
+      <button className="action" onClick={fetchProfile}>Retry</button>
+      <button className="action" onClick={() => { logout(); setOffline(false); }}>Sign out</button>
+    </div>
+  );
+
+  return (
     <AuthContext.Provider
       value={{
         user,

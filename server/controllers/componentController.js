@@ -1,3 +1,4 @@
+import { isLockExpired } from "./componentLockController.js";
 import Component from "../models/Component.js";
 import ComponentVersion from "../models/ComponentVersion.js";
 import * as componentService from "../services/componentService.js";
@@ -27,8 +28,7 @@ export const create = async (req, res) => {
       component,
     });
   } catch (error) {
-    // 👇 THIS IS THE MAGIC LINE. It will print the exact MongoDB rejection!
-    console.error("🔥 CREATE COMPONENT ERROR:", error); 
+    console.error("Component creation failed:", error.message);
 
     res.status(500).json({
       success: false,
@@ -54,14 +54,21 @@ export const getAll = async (req, res) => {
 
     const skip = (page - 1) * limit;
 
-    const total =
-      await Component.countDocuments();
-
-    const components =
-      await Component.find()
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit);
+    const filter = {};
+    if (["published", "draft", "archived"].includes(req.query.status)) filter.status = req.query.status;
+    const term = String(req.query.q || "").trim().slice(0, 100);
+    if (term) {
+      const literal = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.$or = ["name", "slug", "label", "category"].map(field => ({
+        [field]: { $regex: literal, $options: "i" },
+      }));
+    }
+    const sorts = new Map([["updated", { updatedAt: -1 }], ["downloads", { downloads: -1 }], ["name", { name: 1 }]]);
+    const query = Component.find(filter)
+      .sort({ ...(sorts.get(req.query.sort) || { createdAt: -1 }), _id: 1 })
+      .skip(skip).limit(limit);
+    if (req.query.summary === "1") query.select("name slug category thumbnail status updatedAt version downloads");
+    const [total, components] = await Promise.all([Component.countDocuments(filter), query.lean()]);
 
     res.json({
       success: true,
@@ -203,10 +210,19 @@ export const update = async (req, res) => {
     const existingComponent = await Component.findById(id);
     if (!existingComponent) return res.status(404).json({ success: false, message: "Not found" });
 
+    if (existingComponent.lockedBy && String(existingComponent.lockedBy) !== String(req.adminId)
+        && !isLockExpired(existingComponent.lockedAt)) {
+      return res.status(409).json({ message: "Another administrator holds the edit lock." });
+    }
     let updatedTemplatePath = existingComponent.template;
     let newSlug = existingComponent.slug;
 
-    if (name) newSlug = slugify(name, { lower: true });
+    if (name && name !== existingComponent.name) {
+      newSlug = slugify(name, { lower: true, strict: true }) || existingComponent.slug;
+      if (await Component.exists({ slug: newSlug, _id: { $ne: id } })) {
+        return res.status(409).json({ message: "This component name is already in use." });
+      }
+    }
 
     if (code) {
       const template = await saveTemplate({
@@ -220,7 +236,7 @@ export const update = async (req, res) => {
 
     const providedProps = Array.isArray(req.body.props) ? req.body.props : null;
     const updatedProps =
-      providedProps && providedProps.length
+      providedProps
         ? providedProps
         : code
           ? extractProps(code)
@@ -240,33 +256,26 @@ export const update = async (req, res) => {
       { new: true }
     );
 
-    // 🌟 2. BRUTE-FORCE THUMBNAIL GENERATOR 🌟
-    console.log("📸 Forcing thumbnail generation for:", name);
-    
-    if (code) {  // <-- WE CHANGED THIS LINE to force it to run!
+    if (code && code !== existingComponent.code) {
       try {
         const thumbnail = await renderThumbnail(updatedComponent);
-        console.log("🖼️ Thumbnail Result from Service:", thumbnail); 
-        
-        if (thumbnail && thumbnail.url) {
+        if (thumbnail?.url) {
           updatedComponent.thumbnail = thumbnail.url;
           updatedComponent.thumbnailPublicId = thumbnail.publicId;
           await updatedComponent.save();
-          console.log("✅ Thumbnail saved to database successfully!");
-        } else {
-          console.log("❌ renderThumbnail finished, but returned no URL.");
         }
-      } catch (thumbError) {
-        console.error("⚠️ Thumbnail generation CRASHED:", thumbError);
+      } catch (error) {
+        console.warn("Thumbnail skipped:", error.message);
       }
     }
+    await buildManifest(updatedComponent).catch(error => console.warn("Manifest update failed:", error.message));
 
     res.json({
       success: true,
       component: updatedComponent,
     });
   } catch (error) {
-    console.error("🔥 UPDATE COMPONENT ERROR:", error);
+    console.error("Component update failed:", error.message);
     if (error.code === 11000) {
       return res.status(400).json({ success: false, message: "Another component with this name already exists." });
     }
@@ -339,6 +348,9 @@ export const clone = async (
         ...component.toObject(),
 
         _id: undefined,
+        createdAt: undefined, updatedAt: undefined,
+        createdBy: req.adminId, downloads: 0, usageCount: 0,
+        lockedBy: null, lockedAt: null, featured: false,
 
         name:
           component.name +

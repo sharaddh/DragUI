@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -60,6 +61,8 @@ export default function Marketplace() {
       ) {
         throw componentsRes.reason || projectsRes.reason;
       }
+      if (componentsRes.status === "rejected") setError("Component listings are unavailable.");
+      if (projectsRes.status === "rejected") setError("Project listings are unavailable.");
     } catch (err) {
       const message =
         err?.response?.data?.message || err?.message || "Could not load marketplace data";
@@ -415,3 +418,9 @@ function EmptyState({ icon: Icon, title, hint }) {
     </div>
   );
 }
+
+EmptyState.propTypes = {
+  icon: PropTypes.elementType,
+  title: PropTypes.string,
+  hint: PropTypes.string,
+};

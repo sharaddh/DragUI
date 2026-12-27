@@ -4,7 +4,8 @@ export const createVersion =
 async(
  componentId,
  changelog,
- code
+ code,
+ props
 )=>{
 
  const res =
@@ -12,7 +13,8 @@ async(
    `/versions/${componentId}`,
    {
     changelog,
-    code
+    code,
+    props
    }
   );
 

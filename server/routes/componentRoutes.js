@@ -1,4 +1,5 @@
 import express from "express";
+import { logActivity } from "../services/auditService.js";
 import adminAuth from "../middleware/adminAuth.js";
 import {
   lockComponent,
@@ -7,6 +8,21 @@ import {
 import * as componentController from "../controllers/componentController.js";
 
 const router = express.Router();
+
+router.use((req, res, next) => {
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+    res.once("finish", () => {
+      if (!req.adminId || res.statusCode >= 300) return;
+      const [, id, command] = req.path.split("/");
+      const action = command || ({ POST: "create", PUT: "update", PATCH: "update", DELETE: "delete" })[req.method];
+      void logActivity({
+        action, resourceType: "component", resourceId: id || undefined,
+        metadata: { adminId: String(req.adminId) },
+      });
+    });
+  }
+  next();
+});
 
 router.post("/", adminAuth, componentController.create);
 router.get("/", adminAuth, componentController.getAll);

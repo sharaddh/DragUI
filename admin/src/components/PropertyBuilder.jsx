@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { Plus, Trash2 } from "lucide-react";
 
 const PROP_TYPES = [
@@ -25,11 +26,11 @@ const normalizeProp = (prop = {}) => ({
 });
 
 export default function PropertyBuilder({ propsData = [], setPropsData }) {
-  const props = propsData.map(normalizeProp);
+  const fields = propsData.map(normalizeProp);
 
   const addProp = () => {
     setPropsData([
-      ...props,
+      ...fields,
       {
         name: "",
         label: "",
@@ -42,11 +43,11 @@ export default function PropertyBuilder({ propsData = [], setPropsData }) {
   };
 
   const updateProp = (index, field, value) => {
-    setPropsData(props.map((prop, i) => (i === index ? { ...prop, [field]: value } : prop)));
+    setPropsData(fields.map((prop, i) => (i === index ? { ...prop, [field]: value } : prop)));
   };
 
   const removeProp = (index) => {
-    setPropsData(props.filter((_, i) => i !== index));
+    setPropsData(fields.filter((_, i) => i !== index));
   };
 
   return (
@@ -66,13 +67,13 @@ export default function PropertyBuilder({ propsData = [], setPropsData }) {
         </button>
       </div>
 
-      {props.length === 0 ? (
+      {fields.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.015] px-4 py-6 text-center text-xs text-white/35">
           No custom props yet. Add one to make this component configurable.
         </div>
       ) : (
         <div className="space-y-3">
-          {props.map((prop, index) => (
+          {fields.map((prop, index) => (
             <div
               key={index}
               className="space-y-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3"
@@ -156,3 +157,8 @@ export default function PropertyBuilder({ propsData = [], setPropsData }) {
     </div>
   );
 }
+
+PropertyBuilder.propTypes = {
+  propsData: PropTypes.array,
+  setPropsData: PropTypes.func,
+};
