@@ -82,7 +82,7 @@ export default async function publish(dirArg) {
       { components },
       {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 30000,
+        timeout: 90000,
       }
     );
 

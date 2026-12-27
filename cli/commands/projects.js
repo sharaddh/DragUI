@@ -31,7 +31,7 @@ export default async function projects() {
     const token = getToken();
     const res = await axios.get(`${API}/projects/list`, {
       headers: { Authorization: `Bearer ${token}` },
-      timeout: 15000,
+      timeout: 90000,
     });
 
     spinner.succeed("Projects loaded");

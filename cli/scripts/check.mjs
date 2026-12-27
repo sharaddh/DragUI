@@ -36,4 +36,9 @@ for (const file of targets) {
   }
 }
 
+if (!failed) {
+  // Load the command tree so missing imports fail before publishing.
+  execFileSync(process.execPath, [path.join(root, "bin/dropui.js"), "--version"], { stdio: "inherit" });
+}
+
 process.exit(failed ? 1 : 0);

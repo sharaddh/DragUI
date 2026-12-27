@@ -3,7 +3,7 @@ import { API_BASE } from "../utils/config.js";
 
 const api = axios.create({
   baseURL: API_BASE,
-  timeout: 20000,
+  timeout: 90000,
 });
 
 export async function getManifest(component) {

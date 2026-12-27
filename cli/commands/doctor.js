@@ -18,7 +18,7 @@ export default async function doctor() {
   console.log("");
 
   const nodeMajor = Number(process.versions.node.split(".")[0]);
-  record("Node.js >= 18", nodeMajor >= 18, `v${process.versions.node}`);
+  record("Node.js >= 22.13", nodeMajor > 22 || (nodeMajor === 22 && Number(process.versions.node.split(".")[1]) >= 13), `v${process.versions.node}`);
 
   record("package.json", fs.existsSync("package.json"), process.cwd());
   record("dropui.config.json", fs.existsSync("dropui.config.json"));
@@ -37,7 +37,7 @@ export default async function doctor() {
   console.log(chalk.gray(`  Client: ${CLIENT_URL}`));
 
   try {
-    const res = await axios.get(`${API_BASE}/health`, { timeout: 5000 });
+    const res = await axios.get(`${API_BASE}/health`, { timeout: 90000 });
     record("API reachable", res.status >= 200 && res.status < 300, `HTTP ${res.status}`);
   } catch (error) {
     record("API reachable", false, error.response ? `HTTP ${error.response.status}` : error.message);
@@ -48,7 +48,7 @@ export default async function doctor() {
       const endpoint = role === "admin" ? "/admin-auth/profile" : "/auth/profile";
       const res = await axios.get(`${API_BASE}${endpoint}`, {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 5000,
+        timeout: 90000,
       });
       const account = res.data?.admin || res.data?.user || res.data || {};
       record("Session valid", true, account.adminId || account.username || account.email || role);

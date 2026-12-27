@@ -25,7 +25,7 @@ export default async function list() {
   try {
     const res = await axios.get(`${API_BASE}/workspaces`, {
       headers: { Authorization: `Bearer ${token}` },
-      timeout: 15000,
+      timeout: 90000,
     });
 
     const workspaces = Array.isArray(res.data?.workspaces) ? res.data.workspaces : [];

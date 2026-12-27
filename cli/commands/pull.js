@@ -325,7 +325,7 @@ export default async function pull(projectId, opts = {}) {
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const res = await axios.get(`${API}/cli/pull/${encodeURIComponent(projectId)}`, {
       headers,
-      timeout: 20000,
+      timeout: 90000,
     });
 
     const project = res.data.project;

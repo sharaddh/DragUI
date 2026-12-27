@@ -17,7 +17,7 @@ export default async function whoami() {
     const endpoint = role === "admin" ? "/admin-auth/profile" : "/auth/profile";
     const res = await axios.get(`${API_BASE}${endpoint}`, {
       headers: { Authorization: `Bearer ${token}` },
-      timeout: 10000,
+      timeout: 90000,
     });
 
     if (role === "admin") {

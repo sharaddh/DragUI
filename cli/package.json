@@ -1,6 +1,6 @@
 {
   "name": "dropui-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Command line tool for DropUI — log in, pull visual projects as code, and manage registry components.",
   "type": "module",
   "bin": {

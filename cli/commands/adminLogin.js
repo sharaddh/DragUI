@@ -27,7 +27,7 @@ export default async function adminLogin() {
     const res = await axios.post(
       `${API_BASE}/admin-auth/login`,
       { adminId: adminId.trim(), password },
-      { timeout: 15000 }
+      { timeout: 90000 }
     );
 
     const token = res.data?.token;
@@ -39,7 +39,7 @@ export default async function adminLogin() {
     try {
       const profile = await axios.get(`${API_BASE}/admin-auth/profile`, {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 10000,
+        timeout: 90000,
       });
       adminLabel = profile.data.admin?.adminId || adminLabel;
     } catch {
