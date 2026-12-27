@@ -1,6 +1,10 @@
-﻿![DropUI](./i.jpeg)
+![DropUI](./i.jpeg)
 
 # DropUI
+
+**Hosted builder:** [dropuistudio.onrender.com](https://dropuistudio.onrender.com) · **CLI package:** [`dropui-cli`](https://www.npmjs.com/package/dropui-cli)
+
+The hosted URL is associated with this repository on Render; availability may vary.
 
 DropUI is a full-stack visual UI builder: drag components onto a canvas, tune
 styles and props, save projects to the cloud, manage a reusable component
